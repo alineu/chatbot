@@ -14,6 +14,8 @@ from utils.constants import RAG_PROMPT,CHUNK_OVERLAP_SIZE,CHUNK_SIZE,EMBEDDING_M
 import json
 load_dotenv()
 
+# ali: TODO: tests
+
 class QAService:
     def __init__(self, aws_access_key, aws_secret_access_key, region_name, folder_path, index_file_name):
         self.aws_access_key = aws_access_key

@@ -10,6 +10,7 @@ from utils.s3_manager import FileManager
 from utils.logging_config import logger
 from handler.data_ingestion import PDFProcessor
 
+# ali: TODO: tests
 load_dotenv()
 
 app = FastAPI(
