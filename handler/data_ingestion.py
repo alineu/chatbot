@@ -1,14 +1,10 @@
 import boto3
-import streamlit as st
 import os
 from dotenv import load_dotenv
 from langchain_community.embeddings import BedrockEmbeddings
-from langchain.llms.bedrock import Bedrock
 from langchain.prompts import PromptTemplate
-from langchain.chains import RetrievalQA
 from langchain_community.vectorstores import FAISS
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader
 from utils.logging_config import logger 
 from utils.constants import RAG_PROMPT,CHUNK_OVERLAP_SIZE,CHUNK_SIZE,EMBEDDING_MODEL_ID,LLM_MODEL_ID
 import json
@@ -17,11 +13,11 @@ load_dotenv()
 # ali: TODO: tests
 
 class QAService:
-    def __init__(self, region_name, folder_path, index_file_name):
+    def __init__(self, region_name, index_folder_path, index_file_name):
         self.region_name = region_name
         self.embedding_model_id = EMBEDDING_MODEL_ID
         self.llm_model_id = LLM_MODEL_ID
-        self.folder_path = folder_path
+        self.index_folder_path = index_folder_path
         self.index_file_name = index_file_name
         self.bedrock_client = self._initialize_bedrock_client()
         self.bedrock_embeddings = self._initialize_bedrock_embeddings()
@@ -49,14 +45,14 @@ class QAService:
     def load_vector_store(self):
         try:
             index_file = f"{self.index_file_name}.faiss"
-            index_path = os.path.join(self.folder_path, index_file)
+            index_path = os.path.join(self.index_folder_path, index_file)
 
             if not os.path.exists(index_path):
                 raise FileNotFoundError(f"FAISS index not found at {index_path}. Please ensure the admin has indexed the documents.")
             logger.info(f"Loading FAISS index from {index_path}...")
             return FAISS.load_local(
                 index_name=self.index_file_name,
-                folder_path=self.folder_path,
+                folder_path=self.index_folder_path,
                 embeddings=self.bedrock_embeddings,
                 allow_dangerous_deserialization=True
             )
@@ -114,10 +110,10 @@ class QAService:
     
     
 class PDFProcessor:
-    def __init__(self,region_name, folder_path, index_file_name):
+    def __init__(self,region_name, index_folder_path, index_file_name):
         self.region_name = region_name
         self.embedding_model_id = EMBEDDING_MODEL_ID
-        self.folder_path = folder_path
+        self.index_folder_path = index_folder_path
         self.index_file_name = index_file_name
         self.bedrock_client = self._initialize_bedrock_client()
         self.bedrock_embeddings = self._initialize_bedrock_embeddings()        
@@ -166,7 +162,7 @@ class PDFProcessor:
         try:
             try:
                 logger.info("Loading existing vector store...")
-                vectorstore = FAISS.load_local(index_name=self.index_file_name, folder_path=self.folder_path, embeddings=self.bedrock_embeddings)
+                vectorstore = FAISS.load_local(index_name=self.index_file_name, folder_path=self.index_folder_path, embeddings=self.bedrock_embeddings)
             except Exception:
                 logger.warning("No existing vector store found. Creating a new one.")
                 vectorstore = FAISS.from_documents(documents, self.bedrock_embeddings)
@@ -176,7 +172,7 @@ class PDFProcessor:
 
             try:
                 logger.info("Saving vector store...")
-                vectorstore.save_local(index_name=self.index_file_name, folder_path=self.folder_path)
+                vectorstore.save_local(index_name=self.index_file_name, folder_path=self.index_folder_path)
                 logger.info("Vector store saved successfully.")
             except Exception as e:
                 logger.error(f"Error saving FAISS index: {str(e)}")

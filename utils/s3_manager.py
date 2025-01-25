@@ -1,10 +1,11 @@
 import os
-import requests
 from dotenv import load_dotenv
 from utils.logging_config import logger  # Import the logger
 from botocore.exceptions import BotoCoreError, NoCredentialsError
 import boto3
+from botocore.config import Config
 
+s3_config = Config(signature_version='s3v4')
 # ali: TODO: tests
 
 class FileManager:
@@ -18,38 +19,10 @@ class FileManager:
             raise ValueError("Missing required environment variables.")        
         
         self.s3 = boto3.client(
-            "s3"     
+            "s3", 
+            config=s3_config, 
+            region_name=os.getenv("AWS_REGION")       
         )
-               
-    # def download_s3_pdf_files(self):
-    #     try:
-    #         logger.info("download files from s3")
-                    
-    #         doctype_bucket = self.s3.list_objects(Bucket=self.bucket_name)["Contents"]
-    #         logger.info(f"\nBUCKET: {len(doctype_bucket)}\n")
-
-    #         for _file in doctype_bucket:
-    #             key = _file.get("Key")
-    #             url = self.generate_presigned_url(
-    #                 self.s3, "get_object", {"Bucket": self.bucket_name, "Key": key}, 3600
-    #             )
-
-    #             response = requests.get(url=url)
-
-    #             if response is not None:
-    #                 self.logger.info(
-    #                     f"File fetched from S3: {response.status_code} - {key}"
-    #                 )
-
-    #                 full_path_name = os.path.join(os.getenv("PDF_LOCAL_FOLDER_PATH"), key)
-    #                 with open(full_path_name, "wb") as fp:
-    #                     fp.write(response.content)
-            
-    #     except requests.exceptions.HTTPError as http_err:
-    #         logger.error(f"HTTP error occurred while uploading model files: {http_err}")            
-    #     except Exception as e:
-    #         logger.error(f"Error while uploading model files: {e}")  
-            
             
     def download_s3_pdf_files(self):
         try:

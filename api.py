@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import os
 from handler.data_ingestion import QAService
 from langchain_community.document_loaders import PyPDFLoader
+from utils.faiss_manager import clear_faiss_index_folder
 from utils.s3_manager import FileManager
 from utils.logging_config import logger
 from handler.data_ingestion import PDFProcessor
@@ -81,7 +82,8 @@ def download_and_process_files():
         return False
     
     return result
-    
+
+clear_faiss_index_folder(index_folder_path)        
 download_and_process_files()
 
 qa_service = QAService(region_name, index_folder_path, index_file_name)
