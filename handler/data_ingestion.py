@@ -17,9 +17,7 @@ load_dotenv()
 # ali: TODO: tests
 
 class QAService:
-    def __init__(self, aws_access_key, aws_secret_access_key, region_name, folder_path, index_file_name):
-        self.aws_access_key = aws_access_key
-        self.aws_secret_access_key = aws_secret_access_key
+    def __init__(self, region_name, folder_path, index_file_name):
         self.region_name = region_name
         self.embedding_model_id = EMBEDDING_MODEL_ID
         self.llm_model_id = LLM_MODEL_ID
@@ -35,8 +33,6 @@ class QAService:
             return boto3.client(
                 'bedrock-runtime',
                 region_name=self.region_name,
-                aws_access_key_id=self.aws_access_key,
-                aws_secret_access_key=self.aws_secret_access_key
             )
         except Exception as e:
             logger.error(f"Failed to initialize Bedrock client: {str(e)}")
@@ -118,9 +114,7 @@ class QAService:
     
     
 class PDFProcessor:
-    def __init__(self, aws_access_key, aws_secret_key,region_name, folder_path, index_file_name):
-        self.aws_access_key = aws_access_key
-        self.aws_secret_key = aws_secret_key
+    def __init__(self,region_name, folder_path, index_file_name):
         self.region_name = region_name
         self.embedding_model_id = EMBEDDING_MODEL_ID
         self.folder_path = folder_path
@@ -134,8 +128,6 @@ class PDFProcessor:
             return boto3.client(
                 'bedrock-runtime',
                 region_name=self.region_name,
-                aws_access_key_id=self.aws_access_key,
-                aws_secret_access_key=self.aws_secret_key
             )
         except Exception as e:
             logger.error(f"Failed to initialize Bedrock client: {str(e)}")

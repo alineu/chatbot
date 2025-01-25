@@ -35,18 +35,16 @@ app.add_middleware(
 )
 
 
-aws_access_key = os.getenv("AWS_ACCESS_KEY")
-aws_secret_access_key = os.getenv("AWS_SECRET_ACCESS_KEY")
 region_name = os.getenv("REGION_NAME") 
 index_folder_path = os.getenv("INDEX_FOLDER_PATH")
 index_file_name = os.getenv("INDEX_FILE_NAME")
     
 
-if not all([aws_access_key, aws_secret_access_key, index_folder_path, region_name, index_file_name]):   
+if not all([index_folder_path, region_name, index_file_name]):   
     raise ValueError("Required environment variables are missing.")
 
 # Indexing
-def download_and_process_files(aws_access_key, aws_secret_access_key,region_name,index_folder_path,index_file_name):
+def download_and_process_files():
     """Download and process files from FMS."""        
     file_manager = FileManager()
     try:
@@ -56,11 +54,11 @@ def download_and_process_files(aws_access_key, aws_secret_access_key,region_name
         return False
 
     all_documents = []
-    pdf_files = [f for f in os.listdir(file_manager.file_location) if f.endswith('.pdf')]
-    processor = PDFProcessor(aws_access_key, aws_secret_access_key, region_name, index_folder_path, index_file_name)
+    pdf_files = [f for f in os.listdir(file_manager.local_pdf_folder) if f.endswith('.pdf')]
+    processor = PDFProcessor(region_name, index_folder_path, index_file_name)
 
     for pdf_file in pdf_files:
-        saved_file_path = os.path.join(file_manager.file_location, pdf_file)
+        saved_file_path = os.path.join(file_manager.local_pdf_folder, pdf_file)
         loader = PyPDFLoader(saved_file_path)
         try:
             pages = loader.load_and_split()
@@ -74,7 +72,7 @@ def download_and_process_files(aws_access_key, aws_secret_access_key,region_name
     try:
         result = processor.create_or_update_vector_store(all_documents)
         for file in pdf_files:
-            file_path = os.path.join(file_manager.file_location, file)              
+            file_path = os.path.join(file_manager.local_pdf_folder, file)              
             os.remove(file_path)
             logger.info(f"{file_path} file has been removed.")               
        
@@ -84,9 +82,9 @@ def download_and_process_files(aws_access_key, aws_secret_access_key,region_name
     
     return result
     
-# download_and_process_files()
+download_and_process_files()
 
-qa_service = QAService(aws_access_key, aws_secret_access_key, region_name, index_folder_path, index_file_name)
+qa_service = QAService(region_name, index_folder_path, index_file_name)
 
 @app.get("/chat", tags=["PDF Chatbot Streaming"])
 async def pdf_chat_streaming(query: str):
