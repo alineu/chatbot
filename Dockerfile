@@ -2,13 +2,9 @@
 FROM python:3.10-slim
 
 # Set environment variables to prevent Python from writing .pyc files
-ENV PYTHONUNBUFFERED 1
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV AWS_REGION "us-east-1"
-ENV INDEX_FOLDER_PATH "/app/model"
-ENV INDEX_FILE_NAME "pdf_qa.index"
-ENV PDF_S3_BUCKET "rapid-chatbot-custom-testing"
-ENV PDF_LOCAL_FOLDER_PATH "/app/data"
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PDF_S3_BUCKET="rapid-chatbot-custom-testing"
 # Set working directory inside the container
 WORKDIR /app
 

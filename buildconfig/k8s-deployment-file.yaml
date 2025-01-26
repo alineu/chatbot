@@ -103,11 +103,6 @@ spec:
                 configMapKeyRef:
                   name: cee-config-map
                   key: LCCB_INDEX_FILE_NAME
-            - name: DATA_FOLDER_PATH
-              valueFrom:
-                configMapKeyRef:
-                  name: cee-config-map
-                  key: LCCB_DATA_FOLDER_PATH
             - name: APP_ID
               valueFrom:
                 configMapKeyRef:

@@ -1,26 +1,23 @@
 import os
-from dotenv import load_dotenv
-from utils.logging_config import logger  # Import the logger
+from config.logging_config import logger
 from botocore.exceptions import BotoCoreError, NoCredentialsError
 import boto3
 from botocore.config import Config
 
 s3_config = Config(signature_version='s3v4')
-# ali: TODO: tests
 
 class S3Manager:
-    def __init__(self):
-        # Load environment variables from .env file
-        self.local_pdf_folder = os.getenv("PDF_LOCAL_FOLDER_PATH")
+    def __init__(self, local_pdf_folder):
+        self.local_pdf_folder = local_pdf_folder
         self.bucket_name = os.getenv("PDF_S3_BUCKET")       
-        if not all([self.local_pdf_folder, self.bucket_name]):
-            logger.error("Missing required environment variables. Ensure that PDF_LOCAL_FOLDER_PATH and PDF_S3_BUCKET are set.")
+        if not self.bucket_name:
+            logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
             raise ValueError("Missing required environment variables.")        
         
         self.s3 = boto3.client(
             "s3", 
             config=s3_config, 
-            region_name=os.getenv("AWS_REGION")       
+            region_name=os.getenv("AWS_REGION", "us-east-1")       
         )
             
     def download_s3_pdf_files(self):

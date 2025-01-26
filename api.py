@@ -1,97 +1,118 @@
+"""
+PDF Chatbot Application
+
+This FastAPI-based application serves as a chatbot interface for querying 
+information from a knowledge base of PDF documents stored in Amazon S3. 
+
+The app handles:
+- Downloading PDF files from S3
+- Processing PDF files (splitting, cleaning, and indexing using FAISS)
+- Exposing an API endpoint to stream responses from a Titan-based LLM model.
+
+Modules Used:
+    - FastAPI: Web framework to expose the API
+    - LangChain: Document processing and text splitting
+    - FAISS: Vector storage for similarity search
+    - Boto3: AWS S3 integration
+    - Logging: For application logging
+
+Version: 1.0.0
+"""
+
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
 import os
-from handler.data_ingestion import QAService
-from langchain_community.document_loaders import PyPDFLoader
-from utils.faiss_manager import clear_faiss_index_folder
+from utils.qa_service import QAService
+from utils.faiss_manager import clear_faiss_index_folder, download_and_process_files
 from utils.s3_manager import S3Manager
-from utils.logging_config import logger
-from handler.data_ingestion import PDFProcessor
+from utils.pdf_processor import PDFProcessor
+from config.logging_config import logger
 
-# ali: TODO: tests
-load_dotenv()
+# ------------------------------- Configuration -------------------------------
+
+# Set base directory
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Load environment variables with default values
+index_folder_path = os.path.join(BASE_DIR, os.getenv("INDEX_FOLDER_PATH", "model"))
+region_name = os.getenv("AWS_REGION", "us-east-1") 
+index_file_name = os.getenv("INDEX_FILE_NAME", "pdf_qa.index")
+local_pdf_folder = os.path.join(BASE_DIR, os.getenv("PDF_LOCAL_FOLDER_PATH", "data"))
+bucket_name = os.getenv("PDF_S3_BUCKET")
+
+# Validate required environment variables
+if not bucket_name:
+    logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
+    raise ValueError("Missing required environment variables.") 
+
+# ---------------------------- Initialization ---------------------------------
+
+# Initialize S3 manager and PDF processor
+s3_manager = S3Manager(local_pdf_folder)
+pdf_processor = PDFProcessor(region_name, index_folder_path, index_file_name)
+
+# Clean up any leftover FAISS index files before processing new data
+logger.info("Cleaning Faiss index folder...")
+clear_faiss_index_folder(index_folder_path) 
+
+# Download and process PDF files from S3 bucket
+download_success = False
+if download_and_process_files(s3_manager, pdf_processor):
+    logger.info("PDF files successfully downloaded and indexed.")
+    download_success = True
+else:
+    logger.error("Error during PDF processing. Check logs for details.")
+
+# Initialize QA Service (if download was successful)
+if download_success:
+    qa_service = QAService(region_name, index_folder_path, index_file_name)
+else:
+    raise RuntimeError("Failed to initialize the QA Service due to processing issues.")
+
+# ------------------------------- FastAPI App ---------------------------------
 
 app = FastAPI(
     title="PDF Chatbot",
-    description="PDF Chatbot",
+    description="An AI chatbot that answers questions based on PDF content stored in S3.",
     version="1.0.0",
     openapi_url="/openapi.json",
-    openapi_tags="",
-    docs_url="/",
+    docs_url="/",  # Swagger documentation at root
     redoc_url=None,
 )
 
-class ChatModel(BaseModel):
-    user_message: str
-    
+# ----------------------------- Middleware Setup -----------------------------
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],  # Allow all origins (should be restricted in production)
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["*"],  # Allow all HTTP methods
+    allow_headers=["*"],  # Allow all headers
 )
 
-
-region_name = os.getenv("AWS_REGION") 
-index_folder_path = os.getenv("INDEX_FOLDER_PATH")
-index_file_name = os.getenv("INDEX_FILE_NAME")
-    
-
-if not all([index_folder_path, region_name, index_file_name]):   
-    raise ValueError("Required environment variables are missing.")
-
-# Indexing
-def download_and_process_files():
-    """Download and process files from FMS."""        
-    file_manager = S3Manager()
-    try:
-        file_manager.download_s3_pdf_files()
-    except Exception as e:
-        logger.error(f"Error in downloading files: {e}")
-        return False
-
-    all_documents = []
-    pdf_files = [f for f in os.listdir(file_manager.local_pdf_folder) if f.endswith('.pdf')]
-    processor = PDFProcessor(region_name, index_folder_path, index_file_name)
-
-    for pdf_file in pdf_files:
-        saved_file_path = os.path.join(file_manager.local_pdf_folder, pdf_file)
-        loader = PyPDFLoader(saved_file_path)
-        try:
-            pages = loader.load_and_split()
-            logger.info(f"Total Pages in {pdf_file}: {len(pages)}")                
-            documents = processor.split_text(pages)
-            all_documents.extend(documents)
-        except Exception as e:
-            logger.error(f"Error loading or processing {pdf_file}: {e}")
-            return False
-
-    try:
-        result = processor.create_or_update_vector_store(all_documents)
-        for file in pdf_files:
-            file_path = os.path.join(file_manager.local_pdf_folder, file)              
-            os.remove(file_path)
-            logger.info(f"{file_path} file has been removed.")               
-       
-    except Exception as e:
-        logger.error(f"Error in creating or updating vector store: {e}")
-        return False
-    
-    return result
-
-clear_faiss_index_folder(index_folder_path)        
-download_and_process_files()
-
-qa_service = QAService(region_name, index_folder_path, index_file_name)
+# ----------------------------- API Endpoints ---------------------------------
 
 @app.get("/chat", tags=["PDF Chatbot Streaming"])
 async def pdf_chat_streaming(query: str):
+    """
+    Chat endpoint to handle incoming queries and stream LLM responses.
+
+    Args:
+        query (str): The user's query to be processed by the chatbot.
+
+    Returns:
+        StreamingResponse: A stream of text data from the LLM.
+    """
     answer_stream = qa_service.get_titan_streaming_response(query)   
     return StreamingResponse(answer_stream, media_type="text/plain")
+
+# ----------------------------- Application Entry -----------------------------
+
+if __name__ == "__main__":
+    import uvicorn
+    logger.info("Starting the PDF chatbot API server...")
+    uvicorn.run(app, host="0.0.0.0", port=8000)
 
 
 
