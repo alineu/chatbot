@@ -67,11 +67,6 @@ Run the FastAPI server:
 uvicorn api:app --host 0.0.0.0 --port 8003 --reload
 ```
 
-After starting the server, visit:
-
-- Swagger UI: [http://localhost:8003/docs](http://localhost:8003/docs)
-- Redoc Documentation: [http://localhost:8003/redoc](http://localhost:8003/redoc)
-
 ---
 
 ## **3. Running the Application with Docker**
