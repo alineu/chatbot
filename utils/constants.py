@@ -2,7 +2,6 @@ CHUNK_SIZE=1024
 CHUNK_OVERLAP_SIZE=50
 EMBEDDING_MODEL_ID="amazon.titan-embed-text-v1"
 LLM_MODEL_ID="amazon.titan-text-express-v1"
-REGION_NAME="us-east-1"
 
 RAG_PROMPT="""You are an assistant who provides helpful answers, but you do so in a natural, conversational way. When you retrieve information, dont just dump the answer directly. Instead, explain it in a way that feels like you are talking to someone, as if you were discussing the topic over coffee.
 

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, File
+from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,7 +7,7 @@ import os
 from handler.data_ingestion import QAService
 from langchain_community.document_loaders import PyPDFLoader
 from utils.faiss_manager import clear_faiss_index_folder
-from utils.s3_manager import FileManager
+from utils.s3_manager import S3Manager
 from utils.logging_config import logger
 from handler.data_ingestion import PDFProcessor
 
@@ -36,7 +36,7 @@ app.add_middleware(
 )
 
 
-region_name = os.getenv("REGION_NAME") 
+region_name = os.getenv("AWS_REGION") 
 index_folder_path = os.getenv("INDEX_FOLDER_PATH")
 index_file_name = os.getenv("INDEX_FILE_NAME")
     
@@ -47,7 +47,7 @@ if not all([index_folder_path, region_name, index_file_name]):
 # Indexing
 def download_and_process_files():
     """Download and process files from FMS."""        
-    file_manager = FileManager()
+    file_manager = S3Manager()
     try:
         file_manager.download_s3_pdf_files()
     except Exception as e:

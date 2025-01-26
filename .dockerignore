@@ -1,0 +1,17 @@
+# Ignore specific directories
+tests/
+model/
+data/
+venv/
+
+# Ignore common files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.env
+.git/
+.gitignore
+.pytest_cache/
+chat_logs.log

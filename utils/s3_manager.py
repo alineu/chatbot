@@ -8,14 +8,13 @@ from botocore.config import Config
 s3_config = Config(signature_version='s3v4')
 # ali: TODO: tests
 
-class FileManager:
+class S3Manager:
     def __init__(self):
         # Load environment variables from .env file
-        load_dotenv()        
         self.local_pdf_folder = os.getenv("PDF_LOCAL_FOLDER_PATH")
         self.bucket_name = os.getenv("PDF_S3_BUCKET")       
-        if not all([self.local_pdf_folder]):
-            logger.error("Missing required environment variables. Ensure that PDF_LOCAL_FOLDER_PATH are set.")
+        if not all([self.local_pdf_folder, self.bucket_name]):
+            logger.error("Missing required environment variables. Ensure that PDF_LOCAL_FOLDER_PATH and PDF_S3_BUCKET are set.")
             raise ValueError("Missing required environment variables.")        
         
         self.s3 = boto3.client(

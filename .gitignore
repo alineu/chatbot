@@ -4,3 +4,5 @@ venv/
 model/
 data/
 chat_logs.log
+.pytest_cache/
+.DS_Store

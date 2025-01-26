@@ -6,7 +6,7 @@ from langchain.prompts import PromptTemplate
 from langchain_community.vectorstores import FAISS
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from utils.logging_config import logger 
-from utils.constants import RAG_PROMPT,CHUNK_OVERLAP_SIZE,CHUNK_SIZE,EMBEDDING_MODEL_ID,LLM_MODEL_ID
+from utils.constants import RAG_PROMPT, CHUNK_OVERLAP_SIZE, CHUNK_SIZE, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 import json
 load_dotenv()
 
@@ -71,7 +71,7 @@ class QAService:
 
     def get_titan_streaming_response(self, question: str):
         
-        top_chunks = self.vectorstore.similarity_search(query=question, k=5)            
+        top_chunks = self.vectorstore.similarity_search(query=question, k=2)            
         context = " ".join([chunk.page_content for chunk in top_chunks])         
         prompt = self._generate_prompt(context, question)
         # Format the request payload using the model's native structure
@@ -137,15 +137,15 @@ class PDFProcessor:
             logger.error(f"Failed to initialize Bedrock embeddings: {str(e)}")
             raise
 
-    def create_folder(self, folder_path):
-        try:
-            if not os.path.exists(folder_path):
-                os.makedirs(folder_path)
-                logger.info(f"Created folder: {folder_path}")
-            return folder_path
-        except Exception as e:
-            logger.error(f"Error creating folder {folder_path}: {str(e)}")
-            raise
+    # def create_folder(self, folder_path):
+    #     try:
+    #         if not os.path.exists(folder_path):
+    #             os.makedirs(folder_path)
+    #             logger.info(f"Created folder: {folder_path}")
+    #         return folder_path
+    #     except Exception as e:
+    #         logger.error(f"Error creating folder {folder_path}: {str(e)}")
+    #         raise
 
     def split_text(self, pages):
         try:
