@@ -19,56 +19,78 @@ Modules Used:
 Version: 1.0.0
 """
 
-from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
-import os
-from utils.qa_service import QAService
-from utils.faiss_manager import clear_faiss_index_folder, download_and_process_files
-from utils.s3_manager import S3Manager
-from utils.pdf_processor import PDFProcessor
+from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 from config.logging_config import logger
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from langchain_community.embeddings import BedrockEmbeddings
+from langchain_community.document_loaders import PyPDFLoader
+from utils.faiss_manager import clear_faiss_index_folder, create_or_update_faiss_index
+from utils.pdf_processor import PDFProcessor
+from utils.qa_service import QAService
+from utils.s3_manager import S3Manager
+import os
 
 # ------------------------------- Configuration -------------------------------
-
-# Set base directory
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Load environment variables with default values
-index_folder_path = os.path.join(BASE_DIR, os.getenv("INDEX_FOLDER_PATH", "model"))
-region_name = os.getenv("AWS_REGION", "us-east-1") 
-index_file_name = os.getenv("INDEX_FILE_NAME", "pdf_qa.index")
-local_pdf_folder = os.path.join(BASE_DIR, os.getenv("PDF_LOCAL_FOLDER_PATH", "data"))
-bucket_name = os.getenv("PDF_S3_BUCKET")
+INDEX_FOLDER_PATH = os.path.join(BASE_DIR, os.getenv("INDEX_FOLDER_PATH", "model"))
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1") 
+INDEX_FILE_NAME = os.getenv("INDEX_FILE_NAME", "pdf_qa.index")
+PDF_LOCAL_FOLDER = os.path.join(BASE_DIR, os.getenv("PDF_LOCAL_FOLDER_PATH", "data"))
+PDF_S3_BUCKET = os.getenv("PDF_S3_BUCKET")
 
 # Validate required environment variables
-if not bucket_name:
+if not PDF_S3_BUCKET:
     logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
     raise ValueError("Missing required environment variables.") 
 
 # ---------------------------- Initialization ---------------------------------
 
-# Initialize S3 manager and PDF processor
-s3_manager = S3Manager(local_pdf_folder)
-pdf_processor = PDFProcessor(region_name, index_folder_path, index_file_name)
+try:
+    # Initialize AWS Bedrock embeddings
+    logger.info("Initializing Bedrock embeddings model...")
+    bedrock_embeddings = BedrockEmbeddings(region_name=AWS_REGION, model_id=EMBEDDING_MODEL_ID)
+    
+    # Initialize S3 manager and PDF processor
+    s3_manager = S3Manager(PDF_S3_BUCKET)
+    pdf_processor = PDFProcessor(bedrock_embeddings)
 
-# Clean up any leftover FAISS index files before processing new data
-logger.info("Cleaning Faiss index folder...")
-clear_faiss_index_folder(index_folder_path) 
+    # Clean up the FAISS index folder
+    logger.info("Clearing FAISS index folder...")
+    clear_faiss_index_folder(INDEX_FOLDER_PATH)
 
-# Download and process PDF files from S3 bucket
-download_success = False
-if download_and_process_files(s3_manager, pdf_processor):
-    logger.info("PDF files successfully downloaded and indexed.")
-    download_success = True
-else:
-    logger.error("Error during PDF processing. Check logs for details.")
+    # Download and process PDF files
+    logger.info("Downloading and processing PDF files...")
+    s3_manager.download_files(PDF_LOCAL_FOLDER)
+    
+    # Process and index the documents
+    pdf_files = [os.path.join(PDF_LOCAL_FOLDER, f) for f in os.listdir(PDF_LOCAL_FOLDER) if f.endswith('.pdf')]
+    processed_docs = []
 
-# Initialize QA Service (if download was successful)
-if download_success:
-    qa_service = QAService(region_name, index_folder_path, index_file_name)
-else:
-    raise RuntimeError("Failed to initialize the QA Service due to processing issues.")
+    for pdf_file in pdf_files:
+        saved_file_path = os.path.join(PDF_LOCAL_FOLDER, pdf_file)
+        loader = PyPDFLoader(saved_file_path)
+        pages = loader.load_and_split()
+        logger.info(f"Total Pages in {pdf_file}: {len(pages)}")
+        pages = pdf_processor.split_text(pages)
+        processed_docs.extend(pages)
+        os.remove(pdf_file)  # Remove processed file
+
+    if processed_docs:
+        logger.info("Creating FAISS index with processed documents...")
+        create_or_update_faiss_index(processed_docs, bedrock_embeddings, INDEX_FOLDER_PATH, INDEX_FILE_NAME)
+    else:
+        raise RuntimeError("No valid documents were processed for FAISS indexing.")
+
+    # Initialize QA Service with the indexed documents
+    qa_service = QAService(AWS_REGION, INDEX_FOLDER_PATH, INDEX_FILE_NAME, RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID)
+
+except Exception as e:
+    logger.error(f"Application initialization failed: {e}")
+    raise RuntimeError("Application failed to start due to initialization errors.") 
 
 # ------------------------------- FastAPI App ---------------------------------
 
@@ -104,8 +126,12 @@ async def pdf_chat_streaming(query: str):
     Returns:
         StreamingResponse: A stream of text data from the LLM.
     """
-    answer_stream = qa_service.get_titan_streaming_response(query)   
-    return StreamingResponse(answer_stream, media_type="text/plain")
+    try:
+        answer_stream = qa_service.get_titan_streaming_response(query)
+        return StreamingResponse(answer_stream, media_type="text/plain")
+    except Exception as e:
+        logger.error(f"Error in processing query: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error occurred.")
 
 # ----------------------------- Application Entry -----------------------------
 
@@ -113,6 +139,3 @@ if __name__ == "__main__":
     import uvicorn
     logger.info("Starting the PDF chatbot API server...")
     uvicorn.run(app, host="0.0.0.0", port=8000)
-
-
-

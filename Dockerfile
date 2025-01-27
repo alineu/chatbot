@@ -16,8 +16,8 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 # Copy specific directories to /app inside the container
 COPY api.py /app/
-COPY handler /app/handler/
 COPY utils /app/utils/
+COPY config /app/config/
 COPY buildconfig /app/buildconfig/
 
 # Expose the FastAPI port

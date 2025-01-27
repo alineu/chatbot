@@ -25,7 +25,7 @@ Ensure you have the following installed:
 - [Python 3.8+](https://www.python.org/downloads/)
 - [Docker](https://www.docker.com/get-started)
 - [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) (configured with valid credentials)
-- AWS Role with full access to S3 and Bedrock. Furthermore, AWS account need to have been granted access to `amazon.titan-text-express-v1` (model) and `amazon.titan-embed-text-v1` (embeddings).
+- AWS Role with full access to S3 and Bedrock. Furthermore, AWS account need to have been granted access to `amazon.titan-text-express-v1` (model) and `amazon.titan-embed-text-v1` (embeddings) (Reach out to @ali-inadev for temp credentials for testing).
 
 ---
 
@@ -51,10 +51,10 @@ pip install -r requirements.txt
 Create a `.env` file in the project root and set the required environment variables:
 
 ```ini
-PDF_S3_BUCKET=your-bucket-name
-INDEX_FOLDER_PATH=model
-INDEX_FILE_NAME=pdf_qa.index
-PDF_LOCAL_FOLDER_PATH=data
+PDF_S3_BUCKET="rapid-chatbot-custom-testing"
+INDEX_FOLDER_PATH="model"
+INDEX_FILE_NAME="pdf_qa.index"
+PDF_LOCAL_FOLDER_PATH="data"
 ```
 
 ---

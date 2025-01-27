@@ -1,80 +1,137 @@
 import unittest
-from unittest.mock import patch, Mock
-from utils.s3_manager import S3Manager
-from botocore.exceptions import NoCredentialsError
+from unittest.mock import patch, MagicMock
 import os
+from botocore.exceptions import NoCredentialsError, BotoCoreError
+
+# Assuming the S3Manager class is in a module named s3_manager
+from utils.s3_manager import S3Manager
 
 class TestS3Manager(unittest.TestCase):
-    @patch('utils.s3_manager.os.getenv')
-    def test_init_missing_env_vars(self, mock_getenv):
-        # Setup: simulate missing environment variables
-        mock_getenv.return_value = None
-        # Assert: check if ValueError is raised due to missing environment variables
-        with self.assertRaises(ValueError):
-            S3Manager("foo")
 
-    @patch('utils.s3_manager.boto3')
-    @patch.dict(os.environ, {"PDF_LOCAL_FOLDER_PATH": "foo", "PDF_S3_BUCKET": "bar"})
-    def test_init_success(self, mock_boto3_client):
-        # Setup
-        mock_s3_client = Mock()
-        mock_boto3_client.client.return_value = mock_s3_client
-        
-        # Test the successful initialization
-        manager = S3Manager("foo")
-        self.assertIsNotNone(manager.s3)
-
-    @patch('utils.s3_manager.os')
     @patch('utils.s3_manager.boto3.client')
-    def test_download_s3_pdf_files_no_files(self, mock_boto3_client, mock_os):
-        # Setup
-        mock_s3_client = Mock()
-        mock_s3_client.list_objects_v2.return_value = {'Contents': []}
+    @patch('utils.s3_manager.os.makedirs')
+    @patch('utils.s3_manager.logger')
+    def test_download_files_success(self, mock_logger, mock_makedirs, mock_boto3_client):
+        # Mock the S3 client and its methods
+        mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
-        manager = S3Manager("foo")
 
-        # Execute
-        manager.download_s3_pdf_files()
+        # Mock the response from list_objects_v2
+        mock_s3_client.list_objects_v2.return_value = {
+            'Contents': [
+                {'Key': 'file1.pdf'},
+                {'Key': 'file2.pdf'}
+            ]
+        }
 
-        # Assert
-        mock_os.makedirs.assert_called_once()
+        # Create an instance of S3Manager
+        s3_manager = S3Manager(bucket_name='test-bucket')
+
+        # Call the method to test
+        local_path = '/tmp/downloads'
+        s3_manager.download_files(local_path)
+
+        # Assertions
+        mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
+        mock_s3_client.list_objects_v2.assert_called_once_with(Bucket='test-bucket')
+        mock_s3_client.download_file.assert_any_call('test-bucket', 'file1.pdf', os.path.join(local_path, 'file1.pdf'))
+        mock_s3_client.download_file.assert_any_call('test-bucket', 'file2.pdf', os.path.join(local_path, 'file2.pdf'))
+        mock_logger.info.assert_any_call("Starting download of PDF files from S3 bucket.")
+        mock_logger.info.assert_any_call("Downloading: file1.pdf")
+        mock_logger.info.assert_any_call("File downloaded successfully: /tmp/downloads/file1.pdf")
+        mock_logger.info.assert_any_call("Downloading: file2.pdf")
+        mock_logger.info.assert_any_call("File downloaded successfully: /tmp/downloads/file2.pdf")
+
+    @patch('utils.s3_manager.boto3.client')
+    @patch('utils.s3_manager.os.makedirs')
+    @patch('utils.s3_manager.logger')
+    def test_download_files_no_files_found(self, mock_logger, mock_makedirs, mock_boto3_client):
+        # Mock the S3 client and its methods
+        mock_s3_client = MagicMock()
+        mock_boto3_client.return_value = mock_s3_client
+
+        # Mock the response from list_objects_v2 with no contents
+        mock_s3_client.list_objects_v2.return_value = {}
+
+        # Create an instance of S3Manager
+        s3_manager = S3Manager(bucket_name='test-bucket')
+
+        # Call the method to test
+        local_path = '/tmp/downloads'
+        s3_manager.download_files(local_path)
+
+        # Assertions
+        mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
+        mock_s3_client.list_objects_v2.assert_called_once_with(Bucket='test-bucket')
+        mock_logger.info.assert_any_call("Starting download of PDF files from S3 bucket.")
+        mock_logger.info.assert_any_call("No files found in the bucket.")
         mock_s3_client.download_file.assert_not_called()
 
-    @patch('utils.s3_manager.os')
     @patch('utils.s3_manager.boto3.client')
-    def test_download_s3_pdf_files_with_files(self, mock_boto3_client, mock_os):
-        # Setup
-        mock_s3_client = Mock()
-        mock_s3_client.list_objects_v2.return_value = {
-            'Contents': [{'Key': 'file1.pdf'}, {'Key': 'file2.pdf'}]
-        }
-        mock_boto3_client.return_value = mock_s3_client
-        manager = S3Manager("foo")
-        mock_os.path.join.side_effect = lambda a, b: f"{a}/{b}"
-
-        # Execute
-        manager.download_s3_pdf_files()
-
-        # Assert
-        self.assertEqual(mock_s3_client.download_file.call_count, 2)
-        mock_os.makedirs.assert_called_once()
-
     @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.boto3.client')
-    def test_download_s3_pdf_files_credentials_error(self, mock_boto3_client, mock_makedirs):
-        # Setup: Create a mock client and configure it to raise NoCredentialsError
-        mock_s3_client = Mock()
-        mock_s3_client.list_objects_v2.side_effect = NoCredentialsError()
+    @patch('utils.s3_manager.logger')
+    def test_download_files_no_credentials_error(self, mock_logger, mock_makedirs, mock_boto3_client):
+        # Mock the S3 client to raise NoCredentialsError
+        mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
+        mock_s3_client.list_objects_v2.side_effect = NoCredentialsError()
 
-        # Execute
-        manager = S3Manager("foo")
+        # Create an instance of S3Manager
+        s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Assert that the error log is called with the expected message
-        with patch('utils.s3_manager.logger.error') as mock_logger_error:
-            manager.download_s3_pdf_files()
-            mock_makedirs.assert_called_once()  # Should pass now
-            mock_logger_error.assert_called_with("AWS credentials not found. Please check your environment configuration.")
+        # Call the method to test
+        local_path = '/tmp/downloads'
+        s3_manager.download_files(local_path)
+
+        # Assertions
+        mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
+        mock_s3_client.list_objects_v2.assert_called_once_with(Bucket='test-bucket')
+        mock_logger.error.assert_called_once_with("AWS credentials not found. Please check your environment configuration.")
+        mock_s3_client.download_file.assert_not_called()
+
+    @patch('utils.s3_manager.boto3.client')
+    @patch('utils.s3_manager.os.makedirs')
+    @patch('utils.s3_manager.logger')
+    def test_download_files_boto_core_error(self, mock_logger, mock_makedirs, mock_boto3_client):
+        # Mock the S3 client to raise BotoCoreError
+        mock_s3_client = MagicMock()
+        mock_boto3_client.return_value = mock_s3_client
+        mock_s3_client.list_objects_v2.side_effect = BotoCoreError()
+
+        # Create an instance of S3Manager
+        s3_manager = S3Manager(bucket_name='test-bucket')
+
+        # Call the method to test
+        local_path = '/tmp/downloads'
+        s3_manager.download_files(local_path)
+
+        # Assertions
+        mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
+        mock_s3_client.list_objects_v2.assert_called_once_with(Bucket='test-bucket')
+        mock_logger.error.assert_called_once_with("Error while accessing S3: An unspecified error occurred")
+        mock_s3_client.download_file.assert_not_called()
+
+    @patch('utils.s3_manager.boto3.client')
+    @patch('utils.s3_manager.os.makedirs')
+    @patch('utils.s3_manager.logger')
+    def test_download_files_general_exception(self, mock_logger, mock_makedirs, mock_boto3_client):
+        # Mock the S3 client to raise a general exception
+        mock_s3_client = MagicMock()
+        mock_boto3_client.return_value = mock_s3_client
+        mock_s3_client.list_objects_v2.side_effect = Exception("Unexpected error")
+
+        # Create an instance of S3Manager
+        s3_manager = S3Manager(bucket_name='test-bucket')
+
+        # Call the method to test
+        local_path = '/tmp/downloads'
+        s3_manager.download_files(local_path)
+
+        # Assertions
+        mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
+        mock_s3_client.list_objects_v2.assert_called_once_with(Bucket='test-bucket')
+        mock_logger.error.assert_called_once_with("An error occurred while downloading files: Unexpected error")
+        mock_s3_client.download_file.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

@@ -7,23 +7,14 @@ from botocore.config import Config
 s3_config = Config(signature_version='s3v4')
 
 class S3Manager:
-    def __init__(self, local_pdf_folder):
-        self.local_pdf_folder = local_pdf_folder
-        self.bucket_name = os.getenv("PDF_S3_BUCKET")       
-        if not self.bucket_name:
-            logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
-            raise ValueError("Missing required environment variables.")        
-        
-        self.s3 = boto3.client(
-            "s3", 
-            config=s3_config, 
-            region_name=os.getenv("AWS_REGION", "us-east-1")       
-        )
+    def __init__(self, bucket_name):
+        self.bucket_name = bucket_name
+        self.s3 = boto3.client("s3")
             
-    def download_s3_pdf_files(self):
+    def download_files(self, local_path):
         try:
             logger.info("Starting download of PDF files from S3 bucket.")
-            os.makedirs(self.local_pdf_folder, exist_ok=True)
+            os.makedirs(local_path, exist_ok=True)
             
             # List objects in the S3 bucket
             response = self.s3.list_objects_v2(Bucket=self.bucket_name)
@@ -36,7 +27,7 @@ class S3Manager:
                 key = obj["Key"]
                 logger.info(f"Downloading: {key}")
 
-                file_path = os.path.join(self.local_pdf_folder, key)
+                file_path = os.path.join(local_path, key)
                 self.s3.download_file(self.bucket_name, key, file_path)
 
                 logger.info(f"File downloaded successfully: {file_path}")
