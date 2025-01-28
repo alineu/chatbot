@@ -21,14 +21,15 @@ Version: 1.0.0
 
 from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 from config.logging_config import logger
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from langchain_community.embeddings import BedrockEmbeddings
+from langchain_aws.embeddings import BedrockEmbeddings
 from langchain_community.document_loaders import PyPDFLoader
 from utils.faiss_manager import clear_faiss_index_folder, create_or_update_faiss_index
 from utils.pdf_processor import PDFProcessor
 from utils.qa_service import QAService
+from utils.redis_helpers import get_user_session, save_user_session
 from utils.s3_manager import S3Manager
 import os
 
@@ -115,24 +116,61 @@ app.add_middleware(
 
 # ----------------------------- API Endpoints ---------------------------------
 
+# @app.get("/chat", tags=["PDF Chatbot Streaming"])
+# async def pdf_chat_streaming(query: str):
+#     """
+#     Chat endpoint to handle incoming queries and stream LLM responses.
+
+#     Args:
+#         query (str): The user's query to be processed by the chatbot.
+
+#     Returns:
+#         StreamingResponse: A stream of text data from the LLM.
+#     """
+#     try:
+#         answer_stream = qa_service.get_titan_streaming_response(query)
+#         return StreamingResponse(answer_stream, media_type="text/plain")
+#     except Exception as e:
+#         logger.error(f"Error in processing query: {e}")
+#         raise HTTPException(status_code=500, detail="Internal server error occurred.")
+
 @app.get("/chat", tags=["PDF Chatbot Streaming"])
-async def pdf_chat_streaming(query: str):
-    """
-    Chat endpoint to handle incoming queries and stream LLM responses.
-
-    Args:
-        query (str): The user's query to be processed by the chatbot.
-
-    Returns:
-        StreamingResponse: A stream of text data from the LLM.
-    """
+async def pdf_chat_streaming(query: str, user_id: str):
     try:
-        answer_stream = qa_service.get_titan_streaming_response(query)
-        return StreamingResponse(answer_stream, media_type="text/plain")
+        # Retrieve the user session
+        user_session = get_user_session(user_id)
+        
+        # Generate response using the conversation history
+        answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
+        
+        # Accumulate the full response for updating the conversation history
+        response_buffer = []
+        
+        async def generate():
+            try:
+                for chunk in answer_stream:
+                    logger.info(f"Received chunk: {chunk}")  # Log each chunk
+                    response_buffer.append(chunk)
+                    yield chunk
+            except Exception as e:
+                logger.error(f"Error during streaming: {e}")
+                yield "An error occurred while generating the response."
+        
+        # Stream the response to the client
+        return StreamingResponse(generate(), media_type="text/plain")
+    
     except Exception as e:
         logger.error(f"Error in processing query: {e}")
         raise HTTPException(status_code=500, detail="Internal server error occurred.")
-
+    finally:
+        # Update the conversation history after streaming is complete
+        if 'response_buffer' in locals():  # Check if response_buffer exists
+            full_response = "".join(response_buffer)
+            logger.info(f"Full response: {full_response}")  # Log the full response
+            user_session.conversation_history.append({"role": "user", "content": query})
+            user_session.conversation_history.append({"role": "assistant", "content": full_response})
+            save_user_session(user_session)
+        
 # ----------------------------- Application Entry -----------------------------
 
 if __name__ == "__main__":
