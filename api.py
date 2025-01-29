@@ -137,11 +137,9 @@ def pdf_chat_streaming(query: str, user_id: str):
                 for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
                     yield small_chunk
                     time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
+                    
             # Update conversation history *after* streaming completes
-            full_response = "".join(response_buffer)
-            print(full_response)
-            logger.info(f"Full response: {full_response}")  # Log the full response
-            
+            full_response = "".join(response_buffer)            
             user_session.conversation_history.append({"role": "user", "content": query})
             user_session.conversation_history.append({"role": "assistant", "content": full_response})
             save_user_session(user_session)  # Save the session to Redis
@@ -153,14 +151,6 @@ def pdf_chat_streaming(query: str, user_id: str):
     except Exception as e:
         logger.error(f"Error in processing query: {e}")
         raise HTTPException(status_code=500, detail="Internal server error occurred.")
-    # finally:
-    #     # Update the conversation history after streaming is complete
-    #     if 'response_buffer' in locals():  # Check if response_buffer exists
-    #         full_response = "".join(response_buffer)
-    #         logger.info(f"Full response: {full_response}")  # Log the full response
-    #         user_session.conversation_history.append({"role": "user", "content": query})
-    #         user_session.conversation_history.append({"role": "assistant", "content": full_response})
-    #         save_user_session(user_session)
         
 # ----------------------------- Application Entry -----------------------------
 if __name__ == "__main__":

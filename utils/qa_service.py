@@ -14,9 +14,9 @@ Dependencies:
 """
 import boto3
 import json
-from config.logging_config import logger
+import os
+import pickle
 from langchain_aws.embeddings import BedrockEmbeddings
-from langchain_aws.llms import BedrockLLM
 from langchain.prompts import PromptTemplate
 from utils.faiss_manager import load_faiss_index
 
@@ -32,7 +32,20 @@ class QAService:
         self.llm_model_id = llm_model_id
         self.bedrock_client = self._initialize_bedrock_client()
         self.bedrock_embeddings = self._initialize_bedrock_embeddings()
+        # Load FAISS index
         self.vectorstore = load_faiss_index(self.index_folder_path, self.index_file_name, self.bedrock_embeddings)
+
+        # Load BM25 index
+        bm25_path = os.path.join(index_folder_path, f"{index_file_name}_bm25.pkl")
+        raw_text_path = os.path.join(index_folder_path, f"{index_file_name}_raw.pkl")
+
+        if os.path.exists(bm25_path) and os.path.exists(raw_text_path):
+            with open(bm25_path, "rb") as f:
+                self.bm25_index = pickle.load(f)
+            with open(raw_text_path, "rb") as f:
+                self.raw_documents = pickle.load(f)
+        else:
+            raise RuntimeError("BM25 index or raw text file not found!")
 
     def _initialize_bedrock_client(self):
         """Initialize AWS Bedrock client for LLM interaction."""
@@ -42,24 +55,34 @@ class QAService:
         """Retrieve Bedrock embeddings for LLM interaction."""
         return BedrockEmbeddings(region_name=self.region_name, model_id=self.embedding_model_id, client=self.bedrock_client)    
     
-    def get_bedrock_llm(self):
-        """Retrieve the Bedrock LLM instance."""
-        return BedrockLLM(model_id=self.llm_model_id, client=self.bedrock_client, streaming=True)
-    
-    def hybrid_search(vectorstore, query, keyword_retriever, k=5):
-        """Performs hybrid search combining vector search and keyword search."""
-        vector_results = vectorstore.similarity_search(query, k=k)
-        keyword_results = keyword_retriever.search(query, k=k)
-        # Merge results (custom logic based on use case)
-        combined_results = vector_results + keyword_results
-        return combined_results[:k]
+    def hybrid_search(self, query: str, k: int = 3):
+        """Hybrid retrieval using FAISS + BM25."""
+        
+        # FAISS retrieval (semantic search)
+        faiss_results = self.vectorstore.similarity_search(query, k=k)
+        
+        # BM25 retrieval (keyword search)
+        tokenized_query = query.lower().split()
+        bm25_scores = self.bm25_index.get_scores(tokenized_query)
+        top_bm25_indices = sorted(range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True)[:k]
+        bm25_results = [self.raw_documents[i] for i in top_bm25_indices]
 
+        # Combine results
+        combined_results = list(set([doc.page_content for doc in faiss_results] + bm25_results))
+        return combined_results
+    
+        
     def get_titan_streaming_response(self, question: str, conversation_history: list[dict[str, str]]=[]):
         """Generates a response using retrieved documents and LLM."""
 
         try:
+            
+            # Use the following for a concise response
+            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=1)])
+            # Use the following for a concise response
+            # context = "\n".join(self.hybrid_search(question, k=1))            
+                
             # Include conversation history in the context
-            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=2)])
             conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history])
             
             # Update the RAG prompt to include conversation history
@@ -70,7 +93,7 @@ class QAService:
                                         question=question, 
                                         conversation_context=conversation_context
                                         )
-                                    
+
             request_payload = json.dumps({
                 "inputText": prompt,
                 "textGenerationConfig": {
