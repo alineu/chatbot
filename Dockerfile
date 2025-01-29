@@ -20,8 +20,8 @@ COPY utils /app/utils/
 COPY config /app/config/
 COPY buildconfig /app/buildconfig/
 
-# Expose the FastAPI port
+# Expose the Flask port
 EXPOSE 8000
 
 # Command to run the application
-CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "api.py"]

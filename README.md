@@ -6,7 +6,7 @@ This repository contains a **FastAPI-based chatbot** that allows users to ask qu
 
 ## **Features**
 
-- 🚀 FastAPI-based REST API
+- 🚀 Flask for REST API
 - 📄 PDF file processing with automatic ingestion from AWS S3
 - 🔍 FAISS-based similarity search for efficient document retrieval
 - 🤖 AWS Bedrock LLM for AI-powered responses
@@ -64,9 +64,9 @@ PDF_LOCAL_FOLDER_PATH="data"
 Run the FastAPI server:
 
 ```bash
-uvicorn api:app --host 0.0.0.0 --port 8003 --reload
+python api.py
 ```
-
+Flask will start on http://0.0.0.0:8000
 ---
 
 ## **3. Running the Application with Docker**
@@ -96,16 +96,8 @@ The API will now be accessible at [http://localhost:8000](http://localhost:8000)
 
 We use `pytest` for testing the key components of the chatbot.
 
-### **Step 1: Install test dependencies**
-
 ```bash
-pip install pytest
-```
-
-### **Step 2: Run Tests**
-
-```bash
-pytest tests/
+pytest --cov --cov-config=.coveragerc.ini
 ```
 
 ---
@@ -118,7 +110,7 @@ GET /chat?query=your-question
 ```
 **Request Example:**
 ```bash
-curl -X GET "http://localhost:8003/chat?query=What%20is%20I131%20document?"
+curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?"
 ```
 
 **Response Example:**

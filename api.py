@@ -21,9 +21,8 @@ Version: 1.0.0
 
 from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 from config.logging_config import logger
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from flask import Flask, request, jsonify, Response
+from flask_cors import CORS
 from langchain_community.embeddings import BedrockEmbeddings
 from langchain_community.document_loaders import PyPDFLoader
 from utils.faiss_manager import clear_faiss_index_folder, create_or_update_faiss_index
@@ -92,31 +91,15 @@ except Exception as e:
     logger.error(f"Application initialization failed: {e}")
     raise RuntimeError("Application failed to start due to initialization errors.") 
 
-# ------------------------------- FastAPI App ---------------------------------
+# ------------------------------- Flask App ---------------------------------
 
-app = FastAPI(
-    title="PDF Chatbot",
-    description="An AI chatbot that answers questions based on PDF content stored in S3.",
-    version="1.0.0",
-    openapi_url="/openapi.json",
-    docs_url="/",  # Swagger documentation at root
-    redoc_url=None,
-)
-
-# ----------------------------- Middleware Setup -----------------------------
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins (should be restricted in production)
-    allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all headers
-)
+app = Flask(__name__)
+CORS(app)  # Enable CORS for all routes
 
 # ----------------------------- API Endpoints ---------------------------------
 
-@app.get("/chat", tags=["PDF Chatbot Streaming"])
-async def pdf_chat_streaming(query: str):
+@app.route("/chat", methods=["GET"])
+async def pdf_chat_streaming():
     """
     Chat endpoint to handle incoming queries and stream LLM responses.
 
@@ -126,16 +109,15 @@ async def pdf_chat_streaming(query: str):
     Returns:
         StreamingResponse: A stream of text data from the LLM.
     """
-    try:
-        answer_stream = qa_service.get_titan_streaming_response(query)
-        return StreamingResponse(answer_stream, media_type="text/plain")
-    except Exception as e:
-        logger.error(f"Error in processing query: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error occurred.")
+    query = request.args.get("query")
+
+    if not query:
+        return jsonify({"error": "Missing query parameter"}), 400
+    
+    return Response(qa_service.get_titan_streaming_response(query))
 
 # ----------------------------- Application Entry -----------------------------
 
 if __name__ == "__main__":
-    import uvicorn
     logger.info("Starting the PDF chatbot API server...")
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    app.run(host="0.0.0.0", port=8000)

@@ -51,8 +51,8 @@ class QAService:
         request_payload = json.dumps({
             "inputText": prompt,
             "textGenerationConfig": {
-                "maxTokenCount": 4096,
-                "temperature": 0.2,
+                "maxTokenCount": 500,  # Reduce response length
+                "temperature": 0.1,  # Less randomness
             }
         })
         try:
