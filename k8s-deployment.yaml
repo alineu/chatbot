@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rapid-chatbot-custom
+  labels:
+    app: rapid-chatbot-custom
+  annotations:
+    kubernetes.io/change-cause: "Updated to Latest Image version"
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1 # how many pods we can add at a time
+      maxUnavailable: 0 # maxUnavailable define how many pods can be unavailable during the rolling update.
+  minReadySeconds: 5
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: rapid-chatbot-custom
+  template:
+    metadata:
+      labels:
+        app: rapid-chatbot-custom
+    spec:
+      securityContext:
+        fsGroup: 0
+      terminationGracePeriodSeconds: 65
+      serviceAccountName: s3-bedrock-access
+      containers:
+      - name: rapid-chatbot-custom
+        image: "repository_name_update_here:image_tag_update_here"
+        env:
+        - name: KEYCLOAK_VERIFY
+          valueFrom:
+            configMapKeyRef:
+              name: rapid-chatbot-custom-config-map
+              key: keycloakVerify
+        - name: KEYCLOAK_SERVER_URL
+          valueFrom:
+            configMapKeyRef:
+              name: rapid-chatbot-custom-config-map
+              key: domain
+        - name: KEYCLOAK_CLIENT_ID
+          valueFrom:
+            configMapKeyRef:
+              name: rapid-chatbot-custom-config-map
+              key: clientId
+        - name: redirectUri
+          valueFrom:
+            configMapKeyRef:
+              name: rapid-chatbot-custom-config-map
+              key: redirectUri
+        - name: KEYCLOAK_REALM
+          valueFrom: 
+            configMapKeyRef:
+              name: rapid-chatbot-custom-config-map
+              key: keycloakRealm
+        - name: PDF_S3_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: rapid-bucket-names
+              key: chatbot_kb_bucket    
+        lifecycle:
+          preStop:
+            exec:
+              command: ["sleep", "60"]
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "50m"
+            # ephemeral-storage: "1Gi"
+          limits:
+            memory: "256Mi"
+            cpu: "100m"
+            # ephemeral-storage: "2Gi"
+        ports:
+        - containerPort: 8000
+        readinessProbe:
+          tcpSocket:
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 8000
+          initialDelaySeconds: 40
+          periodSeconds: 20
+# ---
+# kind: HorizontalPodAutoscaler
+# apiVersion: autoscaling/v2beta1
+# metadata:
+#   name: tech-challenge-mock-python-ms-hpa
+# spec:
+#   maxReplicas: 10
+#   minReplicas: 1
+#   scaleTargetRef:
+#     apiVersion: apps/v1
+#     kind: Deployment
+#     name: tech-challenge-mock-python-ms
+#   metrics:
+#     - type: Resource
+#       resource:
+#         name: cpu
+#         targetAverageUtilization: 200
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rapid-chatbot-custom-config-map
+data:
+  domain: "https://keycloakURL/auth/"
+  clientId: update_keycloak_client_id
+  redirectUri: "https://domain_update_here/login"
+  keycloakRealm: "ceebit"
+  keycloakVerify: "True"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rapid-chatbot-custom-ingress
+  annotations:
+    linkerd.io/inject: enabled
+    # Modify/Update Annotations for ALB.
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=true, stickiness.lb_cookie.duration_seconds=10800
+    alb.ingress.kubernetes.io/healthcheck-port: traffic-port
+    alb.ingress.kubernetes.io/success-codes: "200"
+    # alb.ingress.kubernetes.io/healthcheck-interval-seconds: "30"
+    # alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "28"
+    # alb.ingress.kubernetes.io/healthcheck-path: /grafana/
+    service.beta.kubernetes.io/aws-load-balancer-connection-draining-enabled: "true"
+    service.beta.kubernetes.io/aws-load-balancer-connection-draining-timeout: "30"
+    alb.ingress.kubernetes.io/group.name: ceebit-shared-service-public-alb
+  labels:
+    app: rapid-chatbot-custom
+spec:
+  rules:
+  - host: domain_update_here
+    http:
+      paths:
+      - pathType: ImplementationSpecific
+        path: /rapid-chatbot-custom/*
+        backend:
+          service:
+            name: nginx-service
+            port:
+              number: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rapid-chatbot-custom-svc
+  # annotations:
+  #   service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+  labels:
+    name: rapid-chatbot-custom-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: rapid-chatbot-custom
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 8000
