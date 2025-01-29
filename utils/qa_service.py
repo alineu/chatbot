@@ -56,39 +56,39 @@ class QAService:
 
     def get_titan_streaming_response(self, question: str, conversation_history: list[dict[str, str]]=[]):
         """Generates a response using retrieved documents and LLM."""
-    
-        # Include conversation history in the context
-        context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=2)])
-        conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history])
-        
-        # Update the RAG prompt to include conversation history
-        prompt = PromptTemplate(template=self.rag_prompt, 
-                                input_variables=["context", "question", "conversation_context"]
-                                ).format(
-                                    context=context, 
-                                    question=question, 
-                                    conversation_context=conversation_context
-                                    )
-                                
-        request_payload = json.dumps({
-            "inputText": prompt,
-            "textGenerationConfig": {
-                "maxTokenCount": 4096,
-                "temperature": 0.1,
-            }
-        })
+
         try:
+            # Include conversation history in the context
+            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=2)])
+            conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history])
+            
+            # Update the RAG prompt to include conversation history
+            prompt = PromptTemplate(template=self.rag_prompt, 
+                                    input_variables=["context", "question", "conversation_context"]
+                                    ).format(
+                                        context=context, 
+                                        question=question, 
+                                        conversation_context=conversation_context
+                                        )
+                                    
+            request_payload = json.dumps({
+                "inputText": prompt,
+                "textGenerationConfig": {
+                    "maxTokenCount": 4096,
+                    "temperature": 0.1,
+                }
+            })
             streaming_response = self.bedrock_client.invoke_model_with_response_stream(
                 modelId=self.llm_model_id, body=request_payload
             )            
 
             for event in streaming_response['body']:
                 chunk = json.loads(event['chunk']['bytes'])
+                
                 if 'outputText' in chunk:
-                    logger.info(f"Yielding chunk: {chunk['outputText']}")  # Log each chunk
-                    yield chunk['outputText']  
-                    # response_text += chunk['outputText']
-                    # yield response_text  
+                    text_chunk = chunk['outputText']
+                    for small_chunk in [text_chunk[i:i+10] for i in range(0, len(text_chunk), 10)]:
+                        yield small_chunk
 
         except Exception as e:
             raise RuntimeError(f"Error in Titan streaming response: {str(e)}")

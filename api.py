@@ -32,6 +32,7 @@ from utils.qa_service import QAService
 from utils.redis_helpers import get_user_session, save_user_session
 from utils.s3_manager import S3Manager
 import os
+import time
 
 # ------------------------------- Configuration -------------------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -116,26 +117,8 @@ app.add_middleware(
 
 # ----------------------------- API Endpoints ---------------------------------
 
-# @app.get("/chat", tags=["PDF Chatbot Streaming"])
-# async def pdf_chat_streaming(query: str):
-#     """
-#     Chat endpoint to handle incoming queries and stream LLM responses.
-
-#     Args:
-#         query (str): The user's query to be processed by the chatbot.
-
-#     Returns:
-#         StreamingResponse: A stream of text data from the LLM.
-#     """
-#     try:
-#         answer_stream = qa_service.get_titan_streaming_response(query)
-#         return StreamingResponse(answer_stream, media_type="text/plain")
-#     except Exception as e:
-#         logger.error(f"Error in processing query: {e}")
-#         raise HTTPException(status_code=500, detail="Internal server error occurred.")
-
 @app.get("/chat", tags=["PDF Chatbot Streaming"])
-async def pdf_chat_streaming(query: str, user_id: str):
+def pdf_chat_streaming(query: str, user_id: str):
     try:
         # Retrieve the user session
         user_session = get_user_session(user_id)
@@ -146,33 +129,40 @@ async def pdf_chat_streaming(query: str, user_id: str):
         # Accumulate the full response for updating the conversation history
         response_buffer = []
         
-        async def generate():
-            try:
-                for chunk in answer_stream:
-                    logger.info(f"Received chunk: {chunk}")  # Log each chunk
-                    response_buffer.append(chunk)
-                    yield chunk
-            except Exception as e:
-                logger.error(f"Error during streaming: {e}")
-                yield "An error occurred while generating the response."
+        def stream():
+            
+            for chunk in answer_stream:
+                response_buffer.append(chunk)
+                
+                for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
+                    yield small_chunk
+                    time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
+            # Update conversation history *after* streaming completes
+            full_response = "".join(response_buffer)
+            print(full_response)
+            logger.info(f"Full response: {full_response}")  # Log the full response
+            
+            user_session.conversation_history.append({"role": "user", "content": query})
+            user_session.conversation_history.append({"role": "assistant", "content": full_response})
+            save_user_session(user_session)  # Save the session to Redis
+
         
         # Stream the response to the client
-        return StreamingResponse(generate(), media_type="text/plain")
+        return StreamingResponse(stream(), media_type="text/plain", headers={"Transfer-Encoding": "chunked"})
     
     except Exception as e:
         logger.error(f"Error in processing query: {e}")
         raise HTTPException(status_code=500, detail="Internal server error occurred.")
-    finally:
-        # Update the conversation history after streaming is complete
-        if 'response_buffer' in locals():  # Check if response_buffer exists
-            full_response = "".join(response_buffer)
-            logger.info(f"Full response: {full_response}")  # Log the full response
-            user_session.conversation_history.append({"role": "user", "content": query})
-            user_session.conversation_history.append({"role": "assistant", "content": full_response})
-            save_user_session(user_session)
+    # finally:
+    #     # Update the conversation history after streaming is complete
+    #     if 'response_buffer' in locals():  # Check if response_buffer exists
+    #         full_response = "".join(response_buffer)
+    #         logger.info(f"Full response: {full_response}")  # Log the full response
+    #         user_session.conversation_history.append({"role": "user", "content": query})
+    #         user_session.conversation_history.append({"role": "assistant", "content": full_response})
+    #         save_user_session(user_session)
         
 # ----------------------------- Application Entry -----------------------------
-
 if __name__ == "__main__":
     import uvicorn
     logger.info("Starting the PDF chatbot API server...")
