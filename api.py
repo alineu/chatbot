@@ -81,14 +81,11 @@ try:
         processed_docs.extend(pages)
         os.remove(pdf_file)  # Remove processed file
 
-    if processed_docs:
-        logger.info("Creating FAISS index with processed documents...")
-        create_or_update_faiss_index(processed_docs, bedrock_embeddings, INDEX_FOLDER_PATH, INDEX_FILE_NAME)
-    else:
+    if not processed_docs:
         raise RuntimeError("No valid documents were processed for FAISS indexing.")
 
     # Initialize QA Service with the indexed documents
-    qa_service = QAService(AWS_REGION, INDEX_FOLDER_PATH, INDEX_FILE_NAME, RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID)
+    qa_service = QAService(AWS_REGION, INDEX_FOLDER_PATH, INDEX_FILE_NAME, processed_docs, RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID)
 
 except Exception as e:
     logger.error(f"Application initialization failed: {e}")

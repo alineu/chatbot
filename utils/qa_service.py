@@ -14,16 +14,16 @@ Dependencies:
 """
 import boto3
 import json
-import os
-import pickle
 from langchain_aws.embeddings import BedrockEmbeddings
 from langchain.prompts import PromptTemplate
-from utils.faiss_manager import load_faiss_index
+from utils.faiss_manager import create_or_update_faiss_index, load_faiss_index
+from rank_bm25 import BM25Okapi
+from config.logging_config import logger
 
 class QAService:
     """Handles question answering using FAISS vector search and AWS Bedrock LLM."""
 
-    def __init__(self, region_name, index_folder_path, index_file_name, rag_prompt, embedding_model_id, llm_model_id):
+    def __init__(self, region_name, index_folder_path, index_file_name, documents, rag_prompt, embedding_model_id, llm_model_id):
         self.region_name = region_name
         self.index_folder_path = index_folder_path
         self.index_file_name = index_file_name
@@ -32,20 +32,8 @@ class QAService:
         self.llm_model_id = llm_model_id
         self.bedrock_client = self._initialize_bedrock_client()
         self.bedrock_embeddings = self._initialize_bedrock_embeddings()
-        # Load FAISS index
-        self.vectorstore = load_faiss_index(self.index_folder_path, self.index_file_name, self.bedrock_embeddings)
-
-        # Load BM25 index
-        bm25_path = os.path.join(index_folder_path, f"{index_file_name}_bm25.pkl")
-        raw_text_path = os.path.join(index_folder_path, f"{index_file_name}_raw.pkl")
-
-        if os.path.exists(bm25_path) and os.path.exists(raw_text_path):
-            with open(bm25_path, "rb") as f:
-                self.bm25_index = pickle.load(f)
-            with open(raw_text_path, "rb") as f:
-                self.raw_documents = pickle.load(f)
-        else:
-            raise RuntimeError("BM25 index or raw text file not found!")
+        self.documents = documents
+        self.vectorstore = create_or_update_faiss_index(self.documents, self.bedrock_embeddings, index_folder_path, index_file_name)
 
     def _initialize_bedrock_client(self):
         """Initialize AWS Bedrock client for LLM interaction."""
@@ -63,12 +51,21 @@ class QAService:
         
         # BM25 retrieval (keyword search)
         tokenized_query = query.lower().split()
-        bm25_scores = self.bm25_index.get_scores(tokenized_query)
+        raw_texts = [doc.page_content for doc in self.documents]
+        tokenized_corpus = [text.lower().split() for text in raw_texts]  # Tokenize for BM25
+        bm25_index = BM25Okapi(tokenized_corpus)
+        
+        bm25_scores = bm25_index.get_scores(tokenized_query)
         top_bm25_indices = sorted(range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True)[:k]
-        bm25_results = [self.raw_documents[i] for i in top_bm25_indices]
-
+        bm25_results = [raw_texts[i] for i in top_bm25_indices]
+        logger.info(f"bm25 results {bm25_results}")
+        
+        faiss_results = [doc.page_content for doc in faiss_results]
+        logger.info(f"faiss_results {faiss_results}")
+        
         # Combine results
-        combined_results = list(set([doc.page_content for doc in faiss_results] + bm25_results))
+        combined_results = list(set(faiss_results + bm25_results))
+        
         return combined_results
     
         
@@ -78,9 +75,9 @@ class QAService:
         try:
             
             # Use the following for a concise response
-            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=1)])
+            # context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=1)])
             # Use the following for a concise response
-            # context = "\n".join(self.hybrid_search(question, k=1))            
+            context = "\n".join(self.hybrid_search(question, k=1))            
                 
             # Include conversation history in the context
             conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history])
@@ -97,7 +94,7 @@ class QAService:
             request_payload = json.dumps({
                 "inputText": prompt,
                 "textGenerationConfig": {
-                    "maxTokenCount": 4096,
+                    "maxTokenCount": 512,
                     "temperature": 0.1,
                 }
             })

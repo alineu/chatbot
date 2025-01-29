@@ -69,20 +69,4 @@ def create_or_update_faiss_index(documents, embeddings, index_folder_path, index
     vectorstore.add_documents(documents)
     vectorstore.save_local(index_name=index_file_name, folder_path=index_folder_path)
     
-    # Prepare raw text for BM25
-    raw_texts = [doc.page_content for doc in documents]
-    tokenized_corpus = [text.lower().split() for text in raw_texts]  # Tokenize for BM25
-
-    # Save FAISS raw text for debugging
-    text_data_path = os.path.join(index_folder_path, f"{index_file_name}_raw.pkl")
-    with open(text_data_path, "wb") as f:
-        pickle.dump(raw_texts, f)
-
-    # Save BM25 Index
-    bm25_index = BM25Okapi(tokenized_corpus)
-    bm25_path = os.path.join(index_folder_path, f"{index_file_name}_bm25.pkl")
-    with open(bm25_path, "wb") as f:
-        pickle.dump(bm25_index, f)
-
-    logger.info("FAISS vector store and BM25 index saved successfully.")
-
+    return vectorstore
