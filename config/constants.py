@@ -1,4 +1,5 @@
 CHUNK_SIZE=512
+CHUNK_SIZE=512
 CHUNK_OVERLAP_SIZE=50
 EMBEDDING_MODEL_ID="amazon.titan-embed-text-v1"
 LLM_MODEL_ID="amazon.titan-text-express-v1"
