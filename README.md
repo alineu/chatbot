@@ -26,6 +26,7 @@ Ensure you have the following installed:
 - [Docker](https://www.docker.com/get-started)
 - [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) (configured with valid credentials)
 - AWS Role with full access to S3 and Bedrock. Furthermore, AWS account need to have been granted access to `amazon.titan-text-express-v1` (model) and `amazon.titan-embed-text-v1` (embeddings) (Reach out to @ali-inadev for temp credentials for testing).
+- redis (`brew install redis`)
 
 ---
 
@@ -82,7 +83,7 @@ docker build -t pdf-chatbot-app .
 Run the container with AWS credentials passed as environment variables:
 
 ```bash
-docker run -p 8000:8000 \
+docker run -p 8000:8000 -p 6379:6379 \
   -e AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id) \
   -e AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key) \
   pdf-chatbot-app
