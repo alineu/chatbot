@@ -1,0 +1,8 @@
+[run]
+branch = True
+source = utils,config,  # Only measure coverage for these folders
+
+[report]
+omit = 
+    tests/*
+    venv/*

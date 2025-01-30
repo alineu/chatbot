@@ -16,6 +16,7 @@ import boto3
 import json
 from langchain_aws.embeddings import BedrockEmbeddings
 from langchain.prompts import PromptTemplate
+from config.constants import MAX_HISTORY_LENGTH
 from utils.faiss_manager import create_or_update_faiss_index, load_faiss_index
 from rank_bm25 import BM25Okapi
 from config.logging_config import logger
@@ -75,13 +76,13 @@ class QAService:
         try:
             
             # Use the following for a concise response
-            # context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=1)])
+            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=2)])
             # Use the following for a concise response
-            context = "\n".join(self.hybrid_search(question, k=1))            
-                
-            # Include conversation history in the context
-            conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history])
+            # context = "\n".join(self.hybrid_search(question, k=1))            
             
+            MAX_MESSAGES = 5  # Keep last 5 messages only to avoid long history
+            conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history[-MAX_MESSAGES:]])
+                
             # Update the RAG prompt to include conversation history
             prompt = PromptTemplate(template=self.rag_prompt, 
                                     input_variables=["context", "question", "conversation_context"]
@@ -89,13 +90,13 @@ class QAService:
                                         context=context, 
                                         question=question, 
                                         conversation_context=conversation_context
-                                        )
+                                    )
 
             request_payload = json.dumps({
                 "inputText": prompt,
                 "textGenerationConfig": {
                     "maxTokenCount": 512,
-                    "temperature": 0.1,
+                    "temperature": 0.5,
                 }
             })
             streaming_response = self.bedrock_client.invoke_model_with_response_stream(
@@ -107,7 +108,7 @@ class QAService:
                 
                 if 'outputText' in chunk:
                     text_chunk = chunk['outputText']
-                    for small_chunk in [text_chunk[i:i+10] for i in range(0, len(text_chunk), 10)]:
+                    for small_chunk in [text_chunk[i:i+50] for i in range(0, len(text_chunk), 50)]:
                         yield small_chunk
 
         except Exception as e:

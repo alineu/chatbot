@@ -21,12 +21,11 @@ Version: 1.0.0
 
 from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 from config.logging_config import logger
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from langchain_aws.embeddings import BedrockEmbeddings
+from flask import Flask, request, jsonify, Response
+from flask_cors import CORS
 from langchain_community.document_loaders import PyPDFLoader
-from utils.faiss_manager import clear_faiss_index_folder, create_or_update_faiss_index
+from utils.faiss_manager import clear_faiss_index_folder
 from utils.pdf_processor import PDFProcessor
 from utils.qa_service import QAService
 from utils.redis_helpers import get_user_session, save_user_session
@@ -91,66 +90,60 @@ except Exception as e:
     logger.error(f"Application initialization failed: {e}")
     raise RuntimeError("Application failed to start due to initialization errors.") 
 
-# ------------------------------- FastAPI App ---------------------------------
+# ------------------------------- Flask App ---------------------------------
 
-app = FastAPI(
-    title="PDF Chatbot",
-    description="An AI chatbot that answers questions based on PDF content stored in S3.",
-    version="1.0.0",
-    openapi_url="/openapi.json",
-    docs_url="/",  # Swagger documentation at root
-    redoc_url=None,
-)
-
-# ----------------------------- Middleware Setup -----------------------------
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins (should be restricted in production)
-    allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all headers
-)
+app = Flask(__name__)
+CORS(app)  # Enable CORS for all routes
 
 # ----------------------------- API Endpoints ---------------------------------
 
-@app.get("/chat", tags=["PDF Chatbot Streaming"])
-def pdf_chat_streaming(query: str, user_id: str):
-    try:
-        # Retrieve the user session
-        user_session = get_user_session(user_id)
-        
-        # Generate response using the conversation history
-        answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
-        
-        # Accumulate the full response for updating the conversation history
-        response_buffer = []
-        
-        def stream():
-            
-            for chunk in answer_stream:
-                response_buffer.append(chunk)
-                
-                for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
-                    yield small_chunk
-                    time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
-                    
-            # Update conversation history *after* streaming completes
-            full_response = "".join(response_buffer)            
-            user_session.conversation_history.append({"role": "user", "content": query})
-            user_session.conversation_history.append({"role": "assistant", "content": full_response})
-            save_user_session(user_session)  # Save the session to Redis
+@app.route("/chat", methods=["GET"])
+async def pdf_chat_streaming():
+    """
+    Chat endpoint to handle incoming queries and stream LLM responses.
 
-        
-        # Stream the response to the client
-        return StreamingResponse(stream(), media_type="text/plain", headers={"Transfer-Encoding": "chunked"})
+    Args:
+        query (str): The user's query to be processed by the chatbot.
+
+    Returns:
+        StreamingResponse: A stream of text data from the LLM.
+    """
+    query = request.args.get("query")
+    user_id = request.args.get("user_id")
     
+    if not query or not user_id:
+        return jsonify({"error": "Missing required parameters (query, user_id)"}), 400
+
+    
+    # Generate response using the conversation history
+    
+    # Retrieve the user session
+    user_session = get_user_session(user_id)
+    answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
+    response_buffer = []
+        
+    def stream():
+        
+        for chunk in answer_stream:
+            response_buffer.append(chunk)
+            
+            for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
+                yield small_chunk
+                time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
+                
+        # Update conversation history *after* streaming completes
+        full_response = "".join(response_buffer)            
+        user_session.conversation_history.append({"role": "user", "content": query})
+        user_session.conversation_history.append({"role": "assistant", "content": full_response})
+        save_user_session(user_session)  # Save the session to Redis
+
+    
+    try:
+        return Response(stream())
     except Exception as e:
         logger.error(f"Error in processing query: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error occurred.")
-        
+        return jsonify({"error": "Internal server error occurred."}), 500
 # ----------------------------- Application Entry -----------------------------
 if __name__ == "__main__":
-    import uvicorn
     logger.info("Starting the PDF chatbot API server...")
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    app.run(host="0.0.0.0", port=8000)
