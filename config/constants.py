@@ -3,7 +3,6 @@ CHUNK_SIZE=512
 CHUNK_OVERLAP_SIZE=50
 EMBEDDING_MODEL_ID="amazon.titan-embed-text-v1"
 LLM_MODEL_ID="amazon.titan-text-express-v1"
-MAX_HISTORY_LENGTH = 1000  # Max characters to include
 
 RAG_PROMPT = """You are an assistant providing **concise and helpful** answers.  
 You will answer based on prior conversation history and retrieved knowledge.  

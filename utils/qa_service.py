@@ -16,8 +16,7 @@ import boto3
 import json
 from langchain_aws.embeddings import BedrockEmbeddings
 from langchain.prompts import PromptTemplate
-from config.constants import MAX_HISTORY_LENGTH
-from utils.faiss_manager import create_or_update_faiss_index, load_faiss_index
+from utils.faiss_manager import create_or_update_faiss_index
 from rank_bm25 import BM25Okapi
 from config.logging_config import logger
 

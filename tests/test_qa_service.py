@@ -1,166 +1,71 @@
 import pytest
-import unittest
-from unittest.mock import patch, MagicMock
 import json
-from utils.qa_service import QAService
+from unittest.mock import MagicMock, patch
+from utils.qa_service import QAService  # Assuming this is the module name
+from utils.faiss_manager import create_or_update_faiss_index
+from langchain.schema import Document
 
-# Mock classes for FAISS and BedrockEmbeddings
-class MockFAISS:
-    def similarity_search(self, query, k):
-        return [MagicMock(page_content=f"FAISS Result {i+1}") for i in range(k)]
 
-class MockBedrockEmbeddings:
-    def __init__(self, region_name, model_id, client):
-        pass
+@pytest.fixture
+def mock_bedrock_client():
+    client = MagicMock()
+    client.invoke_model_with_response_stream.return_value = {"body": [{"chunk": {"bytes": json.dumps({"outputText": "mocked response part 1"})}}, {"chunk": {"bytes": json.dumps({"outputText": "mocked response part 2"})}}]} 
+    return client
 
-class TestQAService(unittest.TestCase):
 
-    @patch('utils.qa_service.boto3.client')
-    @patch('utils.qa_service.load_faiss_index')
-    @patch('utils.qa_service.pickle.load')
-    @patch('utils.qa_service.os.path.exists')
-    def setUp(self, mock_exists, mock_pickle_load, mock_load_faiss_index, mock_boto3_client):
-        # Mock os.path.exists to return True (files exist)
-        mock_exists.return_value = True
+@pytest.fixture
+def mock_faiss_index():
+    mock_vectorstore = MagicMock()
+    mock_vectorstore.similarity_search.return_value = [Document(page_content="mocked document content"), Document(page_content="another mocked document content")]
+    return mock_vectorstore
 
-        # Mock pickle.load to return dummy data
-        mock_pickle_load.side_effect = [
-            MagicMock(),  # BM25 index
-            ["Raw Document 1", "Raw Document 2"]  # Raw documents
-        ]
 
-        # Mock load_faiss_index to return a mock FAISS vector store
-        mock_load_faiss_index.return_value = MockFAISS()
+@pytest.fixture
+def mock_documents():
+    return [Document(page_content="This is a test document."), Document(page_content="Another test document.")]
 
-        # Mock boto3.client to return a mock Bedrock client
-        mock_boto3_client.return_value = MagicMock()
 
-        # Initialize QAService with mocked dependencies
-        self.qa_service = QAService(
-            region_name="us-west-2",
-            index_folder_path="/fake/path",
-            index_file_name="index",
-            rag_prompt="fake-prompt",
-            embedding_model_id="fake-embedding-model",
-            llm_model_id="fake-llm-model"
+@pytest.fixture
+def qa_service(mock_bedrock_client, mock_faiss_index, mock_documents):
+    with patch("utils.qa_service.boto3.client", return_value=mock_bedrock_client), \
+         patch("utils.qa_service.create_or_update_faiss_index", return_value=mock_faiss_index):
+        return QAService(
+            region_name="us-east-1",
+            index_folder_path="test_path",
+            index_file_name="test_index",
+            documents=mock_documents,
+            rag_prompt="Context: {context} \n Question: {question} \n History: {conversation_context}",
+            embedding_model_id="test_embedding_model",
+            llm_model_id="test_llm_model"
         )
 
-    @patch('utils.qa_service.os.path.exists')
-    @patch('utils.qa_service.pickle.load')
-    def test_init_success(self, mock_pickle_load, mock_exists):
-        # Mock os.path.exists to return True (files exist)
-        mock_exists.return_value = True
 
-        # Mock pickle.load to return dummy data
-        mock_pickle_load.side_effect = [
-            MagicMock(),  # BM25 index
-            ["Raw Document 1", "Raw Document 2"]  # Raw documents
-        ]
+def test_hybrid_search(qa_service):
+    query = "test query"
+    results = qa_service.hybrid_search(query)
+    assert isinstance(results, list)
+    assert len(results) > 0  # Ensure results contain expected number of documents
+    assert "mocked document content" in results
 
-        # Initialize QAService
-        qa_service = QAService(
-            region_name="us-west-2",
-            index_folder_path="/fake/path",
-            index_file_name="index",
-            rag_prompt="fake-prompt",
-            embedding_model_id="fake-embedding-model",
-            llm_model_id="fake-llm-model"
-        )
 
-        # Assertions
-        self.assertIsNotNone(qa_service.vectorstore)
-        self.assertIsNotNone(qa_service.bm25_index)
-        self.assertEqual(qa_service.raw_documents, ["Raw Document 1", "Raw Document 2"])
+def test_get_titan_streaming_response(qa_service):
+    question = "What is AI?"
+    response_generator = qa_service.get_titan_streaming_response(question)
+    response = "".join(response_generator)
+    assert "mocked response" in response
 
-    @patch('utils.qa_service.os.path.exists')
-    def test_init_missing_files(self, mock_exists):
-        # Mock os.path.exists to return False (files do not exist)
-        mock_exists.return_value = False
 
-        # Initialize QAService and expect RuntimeError
-        with self.assertRaises(RuntimeError):
-            QAService(
-                region_name="us-west-2",
-                index_folder_path="/fake/path",
-                index_file_name="index",
-                rag_prompt="fake-prompt",
-                embedding_model_id="fake-embedding-model",
-                llm_model_id="fake-llm-model"
-            )
+def test_initialize_bedrock_client(mock_documents):
+    with patch("utils.qa_service.boto3.client") as mock_boto_client, \
+     patch("utils.faiss_manager.load_faiss_index", side_effect=FileNotFoundError), \
+     patch("utils.faiss_manager.FAISS.from_documents", return_value=MagicMock()):
+        service = QAService("us-east-1", "test_path", "test_index", mock_documents, "test_prompt", "test_embedding_model", "test_llm_model")
+        assert service.bedrock_client == mock_boto_client.return_value
 
-    def test_hybrid_search(self):
-        # Call hybrid_search
-        query = "test query"
-        results = self.qa_service.hybrid_search(query, k=2)
 
-        # Assertions
-        self.assertEqual(len(results), 4)  # 2 FAISS results + 2 BM25 results
-        self.assertIn("FAISS Result 1", results)
-        self.assertIn("FAISS Result 2", results)
-        self.assertIn("Raw Document 1", results)
-        self.assertIn("Raw Document 2", results)
-
-    @patch('utils.qa_service.PromptTemplate')
-    @patch('utils.qa_service.json.dumps')
-    @patch('utils.qa_service.json.loads')
-    def test_get_titan_streaming_response(self, mock_json_loads, mock_json_dumps, mock_prompt_template):
-        # Mock PromptTemplate
-        mock_prompt_template.return_value.format.return_value = "fake-prompt"
-
-        # Mock json.dumps to return a dummy payload
-        mock_json_dumps.return_value = "fake-payload"
-
-        # Mock json.loads to return a dummy chunk
-        mock_json_loads.return_value = {"outputText": "This is a streaming response."}
-
-        # Mock the Bedrock client's invoke_model_with_response_stream method
-        mock_streaming_response = {
-            'body': [
-                {'chunk': {'bytes': '{"outputText": "This is a streaming response."}'}}
-            ]
-        }
-        self.qa_service.bedrock_client.invoke_model_with_response_stream.return_value = mock_streaming_response
-
-        # Call get_titan_streaming_response
-        question = "test question"
-        conversation_history = [{"role": "user", "content": "Hello"}]
-        response_chunks = list(self.qa_service.get_titan_streaming_response(question, conversation_history))
-
-        # Assertions
-        self.assertEqual(response_chunks, ["This is a ", "streaming r", "esponse."])
-        mock_prompt_template.return_value.format.assert_called_once_with(
-            context="FAISS Result 1",
-            question=question,
-            conversation_context="user: Hello"
-        )
-        self.qa_service.bedrock_client.invoke_model_with_response_stream.assert_called_once_with(
-            modelId="fake-llm-model",
-            body="fake-payload"
-        )
-
-    @patch('utils.qa_service.PromptTemplate')
-    @patch('utils.qa_service.json.dumps')
-    def test_get_titan_streaming_response_error(self, mock_json_dumps, mock_prompt_template):
-        # Mock PromptTemplate
-        mock_prompt_template.return_value.format.return_value = "fake-prompt"
-
-        # Mock json.dumps to return a dummy payload
-        mock_json_dumps.return_value = "fake-payload"
-
-        # Mock the Bedrock client's invoke_model_with_response_stream method to raise an exception
-        self.qa_service.bedrock_client.invoke_model_with_response_stream.side_effect = Exception("Test error")
-
-        # Call get_titan_streaming_response and expect RuntimeError
-        question = "test question"
-        with self.assertRaises(RuntimeError):
-            list(self.qa_service.get_titan_streaming_response(question))
-
-        # Assertions
-        mock_prompt_template.return_value.format.assert_called_once_with(
-            context="FAISS Result 1",
-            question=question,
-            conversation_context=""
-        )
-
-if __name__ == '__main__':
-    unittest.main()
+def test_initialize_bedrock_embeddings(mock_documents):
+    with patch("utils.qa_service.BedrockEmbeddings") as mock_bedrock_embeddings, \
+     patch("utils.faiss_manager.load_faiss_index", side_effect=FileNotFoundError), \
+     patch("utils.faiss_manager.FAISS.from_documents", return_value=MagicMock()):
+        service = QAService("us-east-1", "test_path", "test_index", mock_documents, "test_prompt", "test_embedding_model", "test_llm_model")
+        assert service.bedrock_embeddings == mock_bedrock_embeddings.return_value

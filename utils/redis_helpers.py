@@ -23,4 +23,4 @@ def get_user_session(user_id: str) -> UserSession:
 
 # Function to save a user session to Redis
 def save_user_session(user_session: UserSession):
-    redis_client.set(user_session.user_id, json.dumps(user_session.dict()))
+    redis_client.set(user_session.user_id, json.dumps(user_session.model_dump()))
