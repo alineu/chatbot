@@ -85,20 +85,6 @@ class QAService:
             logger.info(
                 f"Retrieved Chunks: {[c.page_content for c in top_chunks]}")
             context = " ".join([chunk.page_content for chunk in top_chunks])
-            # Use the following for a concise response
-            # context = "\n".join(self.hybrid_search(question, k=1))
-
-            # If FAQ-style chunks exist, prioritize them
-            faq_chunks = [
-                c for c in top_chunks if "?" in c.page_content and ":" in c.page_content]
-            if faq_chunks:
-                # Use top 2 FAQ-style chunks
-                context = " ".join(
-                    [chunk.page_content for chunk in faq_chunks[:2]])
-
-            # Prioritize chunks that resemble FAQs
-            faq_chunks = [
-                c for c in top_chunks if "?" in c.page_content and ":" in c.page_content]
 
             MAX_MESSAGES = 5  # Keep last 5 messages only to avoid long history
             conversation_context = "\n".join(
@@ -120,7 +106,7 @@ class QAService:
                 "inputText": prompt,
                 "textGenerationConfig": {
                     "maxTokenCount": 512,
-                    "temperature": 0.5,
+                    "temperature": 0.3,
                 }
             })
             streaming_response = self.bedrock_client.invoke_model_with_response_stream(
