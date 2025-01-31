@@ -98,7 +98,7 @@ The API will now be accessible at [http://localhost:8000](http://localhost:8000)
 We use `pytest` for testing the key components of the chatbot.
 
 ```bash
-pytest --cov --cov-config=.coveragerc.ini
+pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml --cov-config=.coveragerc.ini
 ```
 
 ---
