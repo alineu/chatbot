@@ -6,6 +6,8 @@ from langchain_community.vectorstores import FAISS
 from utils.faiss_manager import clear_faiss_index_folder, load_faiss_index, create_or_update_faiss_index
 
 # Mock class for FAISS
+
+
 class MockFAISS:
     @staticmethod
     def from_documents(documents, embeddings):
@@ -20,6 +22,7 @@ class MockFAISS:
     @staticmethod
     def load_local(index_name, folder_path, embeddings, allow_dangerous_deserialization):
         return MockFAISS()
+
 
 class TestFaissManager(unittest.TestCase):
 
@@ -39,8 +42,10 @@ class TestFaissManager(unittest.TestCase):
         mock_exists.assert_called_once_with(folder_path)
         mock_rmtree.assert_called_once_with(folder_path)
         mock_makedirs.assert_called_once_with(folder_path, exist_ok=True)
-        mock_logger.info.assert_any_call(f"Cleared FAISS index folder: {folder_path}")
-        mock_logger.info.assert_any_call(f"FAISS index folder ready: {folder_path}")
+        mock_logger.info.assert_any_call(
+            f"Cleared FAISS index folder: {folder_path}")
+        mock_logger.info.assert_any_call(
+            f"FAISS index folder ready: {folder_path}")
 
     @patch('utils.faiss_manager.os.path.exists')
     @patch('utils.faiss_manager.shutil.rmtree')
@@ -60,7 +65,8 @@ class TestFaissManager(unittest.TestCase):
         # Assertions
         mock_exists.assert_called_once_with(folder_path)
         mock_rmtree.assert_called_once_with(folder_path)
-        mock_logger.error.assert_called_once_with(f"Error clearing FAISS index folder: Failed to delete folder")
+        mock_logger.error.assert_called_once_with(
+            f"Error clearing FAISS index folder: Failed to delete folder")
 
     @patch('utils.faiss_manager.os.path.exists')
     @patch('utils.faiss_manager.FAISS', new=MockFAISS)
@@ -73,10 +79,12 @@ class TestFaissManager(unittest.TestCase):
         index_folder_path = "/fake/path"
         index_file_name = "index"
         embeddings = MagicMock()
-        result = load_faiss_index(index_folder_path, index_file_name, embeddings)
+        result = load_faiss_index(
+            index_folder_path, index_file_name, embeddings)
 
         # Assertions
-        mock_exists.assert_called_once_with(os.path.join(index_folder_path, f"{index_file_name}.faiss"))
+        mock_exists.assert_called_once_with(os.path.join(
+            index_folder_path, f"{index_file_name}.faiss"))
         self.assertIsInstance(result, MockFAISS)
 
     @patch('utils.faiss_manager.os.path.exists')
@@ -93,7 +101,8 @@ class TestFaissManager(unittest.TestCase):
             load_faiss_index(index_folder_path, index_file_name, embeddings)
 
         # Assertions
-        mock_exists.assert_called_once_with(os.path.join(index_folder_path, f"{index_file_name}.faiss"))
+        mock_exists.assert_called_once_with(os.path.join(
+            index_folder_path, f"{index_file_name}.faiss"))
 
     @patch('utils.faiss_manager.load_faiss_index')
     @patch('utils.faiss_manager.FAISS', new=MockFAISS)
@@ -107,11 +116,14 @@ class TestFaissManager(unittest.TestCase):
         embeddings = MagicMock()
         index_folder_path = "/fake/path"
         index_file_name = "index"
-        result = create_or_update_faiss_index(documents, embeddings, index_folder_path, index_file_name)
+        result = create_or_update_faiss_index(
+            documents, embeddings, index_folder_path, index_file_name)
 
         # Assertions
-        mock_load_faiss_index.assert_called_once_with(index_folder_path, index_file_name, embeddings)
-        mock_logger.warning.assert_called_once_with("No existing vector store found. Creating a new one.")
+        mock_load_faiss_index.assert_called_once_with(
+            index_folder_path, index_file_name, embeddings)
+        mock_logger.warning.assert_called_once_with(
+            "No existing vector store found. Creating a new one.")
         self.assertIsInstance(result, MockFAISS)
 
     @patch('utils.faiss_manager.load_faiss_index')
@@ -126,12 +138,16 @@ class TestFaissManager(unittest.TestCase):
         embeddings = MagicMock()
         index_folder_path = "/fake/path"
         index_file_name = "index"
-        result = create_or_update_faiss_index(documents, embeddings, index_folder_path, index_file_name)
+        result = create_or_update_faiss_index(
+            documents, embeddings, index_folder_path, index_file_name)
 
         # Assertions
-        mock_load_faiss_index.assert_called_once_with(index_folder_path, index_file_name, embeddings)
-        mock_logger.info.assert_called_once_with("Loading existing FAISS vector store...")
+        mock_load_faiss_index.assert_called_once_with(
+            index_folder_path, index_file_name, embeddings)
+        mock_logger.info.assert_called_once_with(
+            "Loading existing FAISS vector store...")
         self.assertIsInstance(result, MockFAISS)
+
 
 if __name__ == '__main__':
     unittest.main()

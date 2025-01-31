@@ -1,7 +1,8 @@
 import pytest
 import json
 from unittest.mock import patch
-from utils.redis_helpers import get_user_session, save_user_session, UserSession  # Assuming this is your module name
+# Assuming this is your module name
+from utils.redis_helpers import get_user_session, save_user_session, UserSession
 
 
 @pytest.fixture
@@ -17,14 +18,15 @@ def test_get_user_session_existing(mock_redis_client):
         "conversation_history": [{"role": "user", "content": "Hello"}],
         "current_context": "greeting"
     }
-    
+
     # Mock Redis `get` to return a JSON string
     mock_redis_client.get.return_value = json.dumps(session_data)
 
     session = get_user_session(user_id)
-    
+
     assert session.user_id == user_id
-    assert session.conversation_history == [{"role": "user", "content": "Hello"}]
+    assert session.conversation_history == [
+        {"role": "user", "content": "Hello"}]
     assert session.current_context == "greeting"
     mock_redis_client.get.assert_called_once_with(user_id)
 
@@ -36,7 +38,7 @@ def test_get_user_session_new(mock_redis_client):
     mock_redis_client.get.return_value = None
 
     session = get_user_session(user_id)
-    
+
     assert session.user_id == user_id
     assert session.conversation_history == []
     assert session.current_context == ""  # Default context
@@ -46,7 +48,8 @@ def test_get_user_session_new(mock_redis_client):
 def test_save_user_session(mock_redis_client):
     session = UserSession(
         user_id="user123",
-        conversation_history=[{"role": "assistant", "content": "How can I help you?"}],
+        conversation_history=[
+            {"role": "assistant", "content": "How can I help you?"}],
         current_context="support"
     )
 

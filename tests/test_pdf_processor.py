@@ -2,15 +2,18 @@ import pytest
 from unittest.mock import MagicMock, patch
 from utils.pdf_processor import PDFProcessor
 
+
 @pytest.fixture
 def mock_embeddings():
     """Mock embeddings instance."""
     return MagicMock()
 
+
 @pytest.fixture
 def pdf_processor(mock_embeddings):
     """Create a PDFProcessor instance with mocked embeddings."""
     return PDFProcessor(mock_embeddings)
+
 
 def test_split_text(pdf_processor):
     """Test splitting PDF text into chunks."""

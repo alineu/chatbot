@@ -42,6 +42,6 @@ class PDFProcessor:
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE, 
             chunk_overlap=CHUNK_OVERLAP_SIZE,
-            separators=["\n\n", "\nQ:", "\nA:"]  # Ensure questions & answers stay together
+            separators=["\n\n", "\nQ:", "\nA:"]  # Ensure Q & A stay together
             )
         return text_splitter.split_documents(pages)

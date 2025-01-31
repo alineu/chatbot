@@ -1,7 +1,7 @@
-CHUNK_SIZE=512
-CHUNK_OVERLAP_SIZE=50
-EMBEDDING_MODEL_ID="amazon.titan-embed-text-v1"
-LLM_MODEL_ID="amazon.titan-text-express-v1"
+CHUNK_SIZE = 512
+CHUNK_OVERLAP_SIZE = 50
+EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v1"
+LLM_MODEL_ID = "amazon.titan-text-express-v1"
 
 RAG_PROMPT = """You are specialized in answering questions related to immigration forms and legal documents only.
 You must provide accurate, conversational answers. You have access to a database of trusted knowledge.
@@ -30,4 +30,3 @@ The **primary goal** is to retrieve relevant, unharfmful information and summari
 
 ### Answer:
 """
-

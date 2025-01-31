@@ -14,7 +14,8 @@ console_handler = logging.StreamHandler()
 console_handler.setLevel(logging.INFO)
 
 # Create a file handler with rotating log files
-file_handler = RotatingFileHandler(log_file, maxBytes=10**6, backupCount=5)  # 1MB per log file, keep 5 backups
+# 1MB per log file, keep 5 backups
+file_handler = RotatingFileHandler(log_file, maxBytes=10**6, backupCount=5)
 file_handler.setLevel(logging.DEBUG)
 
 # Create a log format
