@@ -1,7 +1,7 @@
 """
 PDF Chatbot Application
 
-This FastAPI-based application serves as a chatbot interface for querying 
+This Flask-based application serves as a chatbot interface for querying 
 information from a knowledge base of PDF documents stored in Amazon S3. 
 
 The app handles:
@@ -10,7 +10,7 @@ The app handles:
 - Exposing an API endpoint to stream responses from a Titan-based LLM model.
 
 Modules Used:
-    - FastAPI: Web framework to expose the API
+    - Flask: Web framework to expose the API
     - LangChain: Document processing and text splitting
     - FAISS: Vector storage for similarity search
     - Boto3: AWS S3 integration
@@ -26,12 +26,14 @@ from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from langchain_community.document_loaders import PyPDFLoader
 from utils.faiss_manager import clear_faiss_index_folder
+from utils.text_sanitizers import detect_malicious_query
 from utils.pdf_processor import PDFProcessor
 from utils.qa_service import QAService
 from utils.redis_helpers import get_user_session, save_user_session
 from utils.s3_manager import S3Manager
 import os
 import time
+from flask_limiter import Limiter
 
 # ------------------------------- Configuration -------------------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -97,10 +99,16 @@ app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
+limiter = Limiter(
+    key_func=lambda: request.args["user_id"],  # Using user_id for tracking requests
+    app=app,
+    default_limits=["1/second"]  # Global limit applied by default
+    )
 
 # ----------------------------- API Endpoints ---------------------------------
 
 @app.route("/chat", methods=["GET"])
+@limiter.limit("4/second")
 async def pdf_chat_streaming():
     """
     Chat endpoint to handle incoming queries and stream LLM responses.
@@ -111,37 +119,37 @@ async def pdf_chat_streaming():
     Returns:
         StreamingResponse: A stream of text data from the LLM.
     """
-    query = request.args.get("query")
-    user_id = request.args.get("user_id")
-    
-    if not query or not user_id:
-        return jsonify({"error": "Missing required parameters (query, user_id)"}), 400
-
-    
-    # Generate response using the conversation history
-    
-    # Retrieve the user session
-    user_session = get_user_session(user_id)
-    answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
-    response_buffer = []
-        
-    def stream():
-        
-        for chunk in answer_stream:
-            response_buffer.append(chunk)
-            
-            for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
-                yield small_chunk
-                time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
-                
-        # Update conversation history *after* streaming completes
-        full_response = "".join(response_buffer)            
-        user_session.conversation_history.append({"role": "user", "content": query})
-        user_session.conversation_history.append({"role": "assistant", "content": full_response})
-        save_user_session(user_session)  # Save the session to Redis
-
-    
     try:
+        query = request.args.get("query", None)
+        user_id = request.args.get("user_id", None)
+        if not query or not user_id:
+            return jsonify({"error": "Missing required parameters (query, user_id)"}), 400
+
+        # Block dangerous queries before sending them to the chatbot
+        if detect_malicious_query(query):
+            return jsonify({"error": "Your query contains unsafe instructions and cannot be processed."}), 400
+
+        # Generate response using the conversation history
+        
+        # Retrieve the user session
+        user_session = get_user_session(user_id)
+        answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
+        response_buffer = []
+            
+        def stream():
+            
+            for chunk in answer_stream:
+                response_buffer.append(chunk)
+                
+                for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
+                    yield small_chunk
+                    time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
+                    
+            # Update conversation history *after* streaming completes
+            full_response = "".join(response_buffer)            
+            user_session.conversation_history.append({"role": "user", "content": query})
+            user_session.conversation_history.append({"role": "assistant", "content": full_response})
+            save_user_session(user_session)  # Save the session to Redis
         return Response(stream())
     except Exception as e:
         logger.error(f"Error in processing query: {e}")
@@ -149,6 +157,4 @@ async def pdf_chat_streaming():
 # ----------------------------- Application Entry -----------------------------
 if __name__ == "__main__":
     logger.info("Starting the PDF chatbot API server...")
-    app.run(host="0.0.0.0", port=8000)
-
     app.run(host="0.0.0.0", port=8000)

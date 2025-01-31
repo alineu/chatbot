@@ -19,6 +19,7 @@ from langchain.prompts import PromptTemplate
 from utils.faiss_manager import create_or_update_faiss_index
 from rank_bm25 import BM25Okapi
 from config.logging_config import logger
+from utils.text_sanitizers import sanitize_input
 
 class QAService:
     """Handles question answering using FAISS vector search and AWS Bedrock LLM."""
@@ -71,16 +72,31 @@ class QAService:
         
     def get_titan_streaming_response(self, question: str, conversation_history: list[dict[str, str]]=[]):
         """Generates a response using retrieved documents and LLM."""
-
+        
+        question = sanitize_input(question)
         try:
             
             # Use the following for a concise response
-            context = " ".join([chunk.page_content for chunk in self.vectorstore.similarity_search(query=question, k=2)])
+            top_chunks =self.vectorstore.similarity_search(query=question, k=4)
+            # TODO: Remove below log for production
+            logger.info(f"Retrieved Chunks: {[c.page_content for c in top_chunks]}")
+            context = " ".join([chunk.page_content for chunk in top_chunks])
             # Use the following for a concise response
             # context = "\n".join(self.hybrid_search(question, k=1))            
             
+            # If FAQ-style chunks exist, prioritize them
+            faq_chunks = [c for c in top_chunks if "?" in c.page_content and ":" in c.page_content]
+            if faq_chunks:
+                context = " ".join([chunk.page_content for chunk in faq_chunks[:2]])  # Use top 2 FAQ-style chunks
+
+            # Prioritize chunks that resemble FAQs
+            faq_chunks = [c for c in top_chunks if "?" in c.page_content and ":" in c.page_content]
+
+
             MAX_MESSAGES = 5  # Keep last 5 messages only to avoid long history
-            conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history[-MAX_MESSAGES:]])
+            conversation_context = "\n".join(
+                [f"{msg['role']}: {sanitize_input(msg['content'])}" for msg in conversation_history[-MAX_MESSAGES:]]  # Keep last 5 messages
+            )
                 
             # Update the RAG prompt to include conversation history
             prompt = PromptTemplate(template=self.rag_prompt, 

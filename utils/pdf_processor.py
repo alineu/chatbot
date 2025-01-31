@@ -39,5 +39,9 @@ class PDFProcessor:
 
     def split_text(self, pages):
         """Splits PDF text into chunks for vectorization."""
-        text_splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP_SIZE)
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=CHUNK_SIZE, 
+            chunk_overlap=CHUNK_OVERLAP_SIZE,
+            separators=["\n\n", "\nQ:", "\nA:"]  # Ensure questions & answers stay together
+            )
         return text_splitter.split_documents(pages)
