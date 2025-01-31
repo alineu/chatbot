@@ -29,7 +29,10 @@ pipeline {
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
-                tty: true 
+                tty: true
+                volumeMounts:
+                - name: sonarqube-token-gen
+                  mountPath: /tmp 
               - name: python
                 image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/library/python:3.13.1
                 imagePullPolicy: IfNotPresent
@@ -78,6 +81,9 @@ pipeline {
               - name: ecr-secrets
                 secret:
                   secretName: ecr-secrets
+              - name: sonarqube-token-gen
+                persistentVolumeClaim:
+                  claimName: sonar-token
             """
             }
         }
