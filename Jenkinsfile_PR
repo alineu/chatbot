@@ -25,43 +25,37 @@ pipeline {
             spec:
               containers:
               - name: jq
-                image: kousik86/baseline-repository:jq-latest
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/kousik86/baseline-repository:jq-latest
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
                 tty: true 
               - name: python
-                image: python:3.13.1
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/library/python:3.13.1
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
                 tty: true       
               - name: sonarscanner
-                image: kousik86/baseline-repository:sonar-scanner-cli 
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/kousik86/baseline-repository:sonar-scanner-cli 
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
                 tty: true
               - name: docker-scan
-                image: kousik86/baseline-repository:grype-latest
-                imagePullPolicy: IfNotPresent
-                command:
-                - cat
-                tty: true
-              - name: anchore-scan
-                image: anchore/engine-cli
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/kousik86/baseline-repository:grype-latest
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
                 tty: true
               - name: ceebasictools
-                image: kousik86/baseline-repository:linux-basic-tools-latest
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/kousik86/baseline-repository:linux-basic-tools-latest
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
                 tty: true    
               - name: kube
-                image: kousik86/baseline-repository:k8s-kubectl-latest
+                image: 727646484463.dkr.ecr.us-east-1.amazonaws.com/docker-hub/kousik86/baseline-repository:k8s-kubectl-latest
                 imagePullPolicy: IfNotPresent
                 command:
                 - cat
