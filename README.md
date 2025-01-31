@@ -111,7 +111,7 @@ GET /chat?query=your-question
 ```
 **Request Example:**
 ```bash
-curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?"
+curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?&user_id=1"
 ```
 
 **Response Example:**
