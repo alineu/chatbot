@@ -26,7 +26,6 @@ The **primary goal** is to retrieve relevant, unharfmful information and summari
 - **If the retrieved context includes a direct Q&A pair, prioritize that answer.**
 - **If the context is incomplete, synthesize the best response from multiple sources.**
 - **Avoid redundant sentences. Keep responses short and to the point.**
-- **If no relevant context is found, say: "I couldn't find an exact answer, but here's what I know."**  
 
 ### Answer:
 """
