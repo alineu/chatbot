@@ -13,17 +13,15 @@ app = Flask(__name__)
 CORS(app)
 
 # ------------------------------- Rate limiter ---------------------------------
-IS_TEST_ENV = os.getenv("TEST_ENV", "false").lower() == "true"
 
-if not IS_TEST_ENV:
-    limiter = Limiter(
-        key_func=lambda: request.args.get("user_id"),
-        app=app,
-        default_limits=["4/second"]
-    )
-else:
-    limiter = None  # Completely disable rate limiting in tests
+limiter = Limiter(
+    key_func=lambda: request.args.get("user_id"),
+    app=app,
+    default_limits=["4/second"]
+)
+
 # ----------------------------- API Endpoints ---------------------------------
+
 
 @app.route("/chat", methods=["GET"])
 @validate_auth_token(required_roles=['APPLICANT'])
@@ -31,6 +29,7 @@ else:
 def pdf_chat_streaming():
     """Chatbot endpoint for streaming AI-generated responses."""
     return process_chat_request(qa_service)
+
 
 # ----------------------------- Application Entry -----------------------------
 if __name__ == "__main__":

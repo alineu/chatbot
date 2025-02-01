@@ -1,12 +1,12 @@
 import unittest
 from unittest.mock import patch, MagicMock
 from flask import Flask
-from services.chatbot_service import process_chat_request  # Replace with the actual import
+from services.chatbot_service import process_chat_request
+
 
 class TestChatbotService(unittest.TestCase):
 
     def setUp(self):
-        # Mock Flask request context
         self.app = Flask(__name__)
         self.app.testing = True
         self.client = self.app.test_client()
@@ -18,7 +18,8 @@ class TestChatbotService(unittest.TestCase):
         """Test successful chat request processing."""
         mock_get_session.return_value = MagicMock(conversation_history=[])
         mock_qa_service = MagicMock()
-        mock_qa_service.get_titan_streaming_response.return_value = iter(["chunk 1", "chunk 2"])
+        mock_qa_service.get_titan_streaming_response.return_value = iter(
+            ["chunk 1", "chunk 2"])
 
         with self.app.test_request_context("/chat?query=hello&user_id=123"):
             response = process_chat_request(mock_qa_service)
@@ -31,19 +32,23 @@ class TestChatbotService(unittest.TestCase):
         with self.app.test_request_context("/chat?query=malicious&user_id=123"):
             response, status_code = process_chat_request(MagicMock())
             self.assertEqual(status_code, 400)
-            self.assertEqual(response.json, {"error": "Your query contains unsafe instructions and cannot be processed."})
+            self.assertEqual(response.json, {
+                             "error": "Your query contains unsafe instructions and cannot be processed."})
 
     def test_process_chat_request_missing_params(self):
         """Test chat request with missing query or user_id."""
         with self.app.test_request_context("/chat?query=hello"):
             response, status_code = process_chat_request(MagicMock())
             self.assertEqual(status_code, 400)
-            self.assertEqual(response.json, {"error": "Missing required parameters (query, user_id)"})
+            self.assertEqual(
+                response.json, {"error": "Missing required parameters (query, user_id)"})
 
         with self.app.test_request_context("/chat?user_id=123"):
             response, status_code = process_chat_request(MagicMock())
             self.assertEqual(status_code, 400)
-            self.assertEqual(response.json, {"error": "Missing required parameters (query, user_id)"})
-            
+            self.assertEqual(
+                response.json, {"error": "Missing required parameters (query, user_id)"})
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,8 +1,7 @@
 import pytest
 import json
 from unittest.mock import MagicMock, patch
-from services.qa_service import QAService  # Assuming this is the module name
-from utils.faiss_manager import create_or_update_faiss_index
+from services.qa_service import QAService
 from langchain.schema import Document
 
 
@@ -46,7 +45,6 @@ def test_hybrid_search(qa_service):
     query = "test query"
     results = qa_service.hybrid_search(query)
     assert isinstance(results, list)
-    # Ensure results contain expected number of documents
     assert len(results) > 0
     assert "mocked document content" in results
 

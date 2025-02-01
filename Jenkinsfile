@@ -146,7 +146,7 @@ triggers {
                                     pip install -r requirements.txt
                                     pip install --upgrade pytest-flask
                                     pip install --upgrade pytest-cov
-                                    pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml
+                                    python -m pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml
                                     coverage report
                                     coverage xml
                                     ls

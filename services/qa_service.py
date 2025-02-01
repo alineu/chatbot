@@ -1,17 +1,3 @@
-"""
-QA Service Module
-
-Provides a question-answering service using FAISS-based retrieval augmented generation (RAG) 
-with AWS Bedrock LLM for response generation.
-
-Classes:
-    - QAService: Handles vector store operations and response generation.
-
-Dependencies:
-    - boto3: AWS SDK for Python.
-    - langchain_community: Handles embeddings and FAISS vector store.
-    - FAISS: Used for semantic search and retrieval.
-"""
 import boto3
 import json
 from langchain_aws.embeddings import BedrockEmbeddings
@@ -49,14 +35,12 @@ class QAService:
     def hybrid_search(self, query: str, k: int = 3):
         """Hybrid retrieval using FAISS + BM25."""
 
-        # FAISS retrieval (semantic search)
         faiss_results = self.vectorstore.similarity_search(query, k=k)
 
-        # BM25 retrieval (keyword search)
         tokenized_query = query.lower().split()
         raw_texts = [doc.page_content for doc in self.documents]
         tokenized_corpus = [text.lower().split()
-                            for text in raw_texts]  # Tokenize for BM25
+                            for text in raw_texts]
         bm25_index = BM25Okapi(tokenized_corpus)
 
         bm25_scores = bm25_index.get_scores(tokenized_query)

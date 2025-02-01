@@ -11,7 +11,20 @@ ENV REDIS_PORT=6379
 WORKDIR /app
 
 # Install Redis server
-RUN apt-get update && apt-get install -y redis-server && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    wget \
+    build-essential \
+    && wget http://download.redis.io/releases/redis-6.2.17.tar.gz \
+    && tar xzf redis-6.2.17.tar.gz \
+    && cd redis-6.2.17 \
+    && make \
+    && make install \
+    && cd .. \
+    && rm -rf redis-6.2.17.tar.gz redis-6.2.17 \
+    && apt-get remove -y wget build-essential \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy only necessary files (excluding ignored files via .dockerignore)
 COPY requirements.txt .

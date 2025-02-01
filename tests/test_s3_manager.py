@@ -2,8 +2,6 @@ import unittest
 from unittest.mock import patch, MagicMock
 import os
 from botocore.exceptions import NoCredentialsError, BotoCoreError
-
-# Assuming the S3Manager class is in a module named s3_manager
 from services.s3_manager import S3Manager
 
 
@@ -13,11 +11,10 @@ class TestS3Manager(unittest.TestCase):
     @patch('services.s3_manager.os.makedirs')
     @patch('services.s3_manager.logger')
     def test_download_files_success(self, mock_logger, mock_makedirs, mock_boto3_client):
-        # Mock the S3 client and its methods
+
         mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
 
-        # Mock the response from list_objects_v2
         mock_s3_client.list_objects_v2.return_value = {
             'Contents': [
                 {'Key': 'file1.pdf'},
@@ -25,14 +22,11 @@ class TestS3Manager(unittest.TestCase):
             ]
         }
 
-        # Create an instance of S3Manager
         s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Call the method to test
         local_path = '/tmp/downloads'
         s3_manager.download_files(local_path)
 
-        # Assertions
         mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
         mock_s3_client.list_objects_v2.assert_called_once_with(
             Bucket='test-bucket')
@@ -53,21 +47,16 @@ class TestS3Manager(unittest.TestCase):
     @patch('services.s3_manager.os.makedirs')
     @patch('services.s3_manager.logger')
     def test_download_files_no_files_found(self, mock_logger, mock_makedirs, mock_boto3_client):
-        # Mock the S3 client and its methods
         mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
 
-        # Mock the response from list_objects_v2 with no contents
         mock_s3_client.list_objects_v2.return_value = {}
 
-        # Create an instance of S3Manager
         s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Call the method to test
         local_path = '/tmp/downloads'
         s3_manager.download_files(local_path)
 
-        # Assertions
         mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
         mock_s3_client.list_objects_v2.assert_called_once_with(
             Bucket='test-bucket')
@@ -80,19 +69,15 @@ class TestS3Manager(unittest.TestCase):
     @patch('services.s3_manager.os.makedirs')
     @patch('services.s3_manager.logger')
     def test_download_files_no_credentials_error(self, mock_logger, mock_makedirs, mock_boto3_client):
-        # Mock the S3 client to raise NoCredentialsError
         mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
         mock_s3_client.list_objects_v2.side_effect = NoCredentialsError()
 
-        # Create an instance of S3Manager
         s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Call the method to test
         local_path = '/tmp/downloads'
         s3_manager.download_files(local_path)
 
-        # Assertions
         mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
         mock_s3_client.list_objects_v2.assert_called_once_with(
             Bucket='test-bucket')
@@ -104,19 +89,15 @@ class TestS3Manager(unittest.TestCase):
     @patch('services.s3_manager.os.makedirs')
     @patch('services.s3_manager.logger')
     def test_download_files_boto_core_error(self, mock_logger, mock_makedirs, mock_boto3_client):
-        # Mock the S3 client to raise BotoCoreError
         mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
         mock_s3_client.list_objects_v2.side_effect = BotoCoreError()
 
-        # Create an instance of S3Manager
         s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Call the method to test
         local_path = '/tmp/downloads'
         s3_manager.download_files(local_path)
 
-        # Assertions
         mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
         mock_s3_client.list_objects_v2.assert_called_once_with(
             Bucket='test-bucket')
@@ -128,20 +109,16 @@ class TestS3Manager(unittest.TestCase):
     @patch('services.s3_manager.os.makedirs')
     @patch('services.s3_manager.logger')
     def test_download_files_general_exception(self, mock_logger, mock_makedirs, mock_boto3_client):
-        # Mock the S3 client to raise a general exception
         mock_s3_client = MagicMock()
         mock_boto3_client.return_value = mock_s3_client
         mock_s3_client.list_objects_v2.side_effect = Exception(
             "Unexpected error")
 
-        # Create an instance of S3Manager
         s3_manager = S3Manager(bucket_name='test-bucket')
 
-        # Call the method to test
         local_path = '/tmp/downloads'
         s3_manager.download_files(local_path)
 
-        # Assertions
         mock_makedirs.assert_called_once_with(local_path, exist_ok=True)
         mock_s3_client.list_objects_v2.assert_called_once_with(
             Bucket='test-bucket')
