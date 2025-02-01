@@ -83,10 +83,14 @@ docker build -t pdf-chatbot-app .
 Run the container with AWS credentials passed as environment variables:
 
 ```bash
-docker run -p 8000:8000 -p 6379:6379 \
+docker run -p 8000:8000 -p 6379:6379  \
   -e AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id) \
   -e AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key) \
-  pdf-chatbot-app
+  -e KEYCLOAK_SERVER_URL="https://rapid-cc2-keycloak.inadevus.com/auth/" \
+  -e KEYCLOAK_REALM="ceebit" \
+  -e KEYCLOAK_CLIENT_ID="rapid-ui-development" \
+  -e KEYCLOAK_VERIFY=True \
+  rapid-chatbot-app
 ```
 
 The API will now be accessible at [http://localhost:8000](http://localhost:8000).
