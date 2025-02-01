@@ -1,7 +1,9 @@
 import json
 import unittest
 from unittest.mock import Mock, patch
-from api import app
+
+with patch('auth.keycloak.initialize.validate_auth_token', return_value=lambda f: f):
+    from api import app
 import os
 import time
 
@@ -22,10 +24,13 @@ class TestAPI(unittest.TestCase):
             "PDF_S3_BUCKET": "test-bucket"
         })
         self.env_patcher.start()
+        # self.auth_patcher = patch('auth.keycloak.initialize.validate_auth_token', return_value=lambda f: f)
+        # self.mock_validate_auth_token = self.auth_patcher.start()
 
     def tearDown(self):
         # Stop the patchers
         self.env_patcher.stop()
+        # self.auth_patcher.stop()
 
     # -------------------- Basic Request Validation --------------------
 

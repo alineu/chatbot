@@ -23,6 +23,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY api.py /app/
 COPY utils /app/utils/
 COPY config /app/config/
+COPY auth /app/auth/
 
 # Expose the Flask port
 EXPOSE 8000 6379

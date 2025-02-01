@@ -19,10 +19,11 @@ Modules Used:
 Version: 1.0.0
 """
 
+from auth.keycloak.initialize import validate_auth_token
 from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
 from config.logging_config import logger
 from langchain_aws.embeddings import BedrockEmbeddings
-from flask import Flask, request, jsonify, Response
+from flask import Flask, request, jsonify, Response, g
 from flask_cors import CORS
 from langchain_community.document_loaders import PyPDFLoader
 from utils.faiss_manager import clear_faiss_index_folder
@@ -97,8 +98,6 @@ except Exception as e:
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
-app = Flask(__name__)
-CORS(app)  # Enable CORS for all routes
 limiter = Limiter(
     key_func=lambda: request.args["user_id"],  # Using user_id for tracking requests
     app=app,
@@ -108,6 +107,7 @@ limiter = Limiter(
 # ----------------------------- API Endpoints ---------------------------------
 
 @app.route("/chat", methods=["GET"])
+@validate_auth_token(required_roles=['APPLICANT'])
 @limiter.limit("4/second")
 async def pdf_chat_streaming():
     """
@@ -133,6 +133,11 @@ async def pdf_chat_streaming():
         
         # Retrieve the user session
         user_session = get_user_session(user_id)
+        
+        # Fetch authenticated user info
+        current_user = g.get('current_user', {})
+        logger.info(f"Authenticated user: {current_user}")
+
         answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
         response_buffer = []
             
