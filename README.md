@@ -26,6 +26,7 @@ Ensure you have the following installed:
 - [Docker](https://www.docker.com/get-started)
 - [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) (configured with valid credentials)
 - AWS Role with full access to S3 and Bedrock. Furthermore, AWS account need to have been granted access to `amazon.titan-text-express-v1` (model) and `amazon.titan-embed-text-v1` (embeddings) (Reach out to @ali-inadev for temp credentials for testing).
+- redis (`brew install redis`)
 
 ---
 
@@ -82,10 +83,14 @@ docker build -t pdf-chatbot-app .
 Run the container with AWS credentials passed as environment variables:
 
 ```bash
-docker run -p 8000:8000 \
+docker run -p 8000:8000 -p 6379:6379  \
   -e AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id) \
   -e AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key) \
-  pdf-chatbot-app
+  -e KEYCLOAK_SERVER_URL="https://rapid-cc2-keycloak.inadevus.com/auth/" \
+  -e KEYCLOAK_REALM="ceebit" \
+  -e KEYCLOAK_CLIENT_ID="rapid-ui-development" \
+  -e KEYCLOAK_VERIFY=True \
+  rapid-chatbot-app
 ```
 
 The API will now be accessible at [http://localhost:8000](http://localhost:8000).
@@ -97,7 +102,7 @@ The API will now be accessible at [http://localhost:8000](http://localhost:8000)
 We use `pytest` for testing the key components of the chatbot.
 
 ```bash
-pytest --cov --cov-config=.coveragerc.ini
+pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml --cov-config=.coveragerc.ini
 ```
 
 ---
@@ -110,7 +115,7 @@ GET /chat?query=your-question
 ```
 **Request Example:**
 ```bash
-curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?"
+curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?&user_id=1"
 ```
 
 **Response Example:**

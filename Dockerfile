@@ -5,8 +5,13 @@ FROM python:3.10-slim
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PDF_S3_BUCKET="rapid-chatbot-custom-testing"
+ENV REDIS_HOST="localhost"
+ENV REDIS_PORT=6379
 # Set working directory inside the container
 WORKDIR /app
+
+# Install Redis server
+RUN apt-get update && apt-get install -y redis-server && rm -rf /var/lib/apt/lists/*
 
 # Copy only necessary files (excluding ignored files via .dockerignore)
 COPY requirements.txt .
@@ -18,10 +23,11 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY api.py /app/
 COPY utils /app/utils/
 COPY config /app/config/
-COPY buildconfig /app/buildconfig/
+COPY auth /app/auth/
+COPY services /app/services/
 
 # Expose the Flask port
-EXPOSE 8000
+EXPOSE 8000 6379
 
 # Command to run the application
-CMD ["python", "api.py"]
+CMD redis-server --daemonize yes && python api.py

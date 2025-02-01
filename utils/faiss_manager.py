@@ -11,22 +11,27 @@ Key Features:
 - Creating or updating FAISS indexes with new document embeddings.
 
 Functions:
-    - clear_faiss_index_folder: Deletes and recreates the FAISS index directory.
-    - load_faiss_index: Loads an existing FAISS index from disk.
-    - create_or_update_faiss_index: Creates a new or updates an existing FAISS index with new data.
+  - clear_faiss_index_folder: Deletes and recreates the FAISS index directory.
+  - load_faiss_index: Loads an existing FAISS index from disk.
+  - create_or_update_faiss_index: Creates a new or updates an existing FAISS 
+    index with new data.
 
 Example Usage:
-    clear_faiss_index_folder("./faiss_index")
-    index = load_faiss_index("./faiss_index", "document_index", embeddings)
-    create_or_update_faiss_index(documents, embeddings, "./faiss_index", "document_index")
+  clear_faiss_index_folder("./faiss_index")
+  index = load_faiss_index("./faiss_index", "document_index", embeddings)
+  create_or_update_faiss_index(documents, 
+                               embeddings, 
+                               "./faiss_index", 
+                               "document_index")
 
 Dependencies:
-    - FAISS: Used for storing and querying vector embeddings efficiently.
-    - os & shutil: For file and directory management.
-    - logging: Provides logging for tracking operations.
+  - FAISS: Used for storing and querying vector embeddings efficiently.
+  - os & shutil: For file and directory management.
+  - logging: Provides logging for tracking operations.
 
 Exception Handling:
-    - Handles cases where the FAISS index file is missing and logs appropriate messages.
+  - Handles cases where the FAISS index file is missing and logs appropriate 
+    messages.
 """
 
 import shutil
@@ -56,14 +61,18 @@ def load_faiss_index(index_folder_path, index_file_name, embeddings):
                             embeddings=embeddings, 
                             allow_dangerous_deserialization=True)
 
-def create_or_update_faiss_index(documents, embeddings, index_folder_path, index_file_name):
+def create_or_update_faiss_index(documents, embeddings, index_folder_path, 
+                                 index_file_name):
     """Creates or updates FAISS index with given documents."""
     try:
         logger.info("Loading existing FAISS vector store...")
-        vectorstore = load_faiss_index(index_folder_path, index_file_name, embeddings)
+        vectorstore = load_faiss_index(index_folder_path, index_file_name, 
+                                       embeddings)
     except Exception:
         logger.warning("No existing vector store found. Creating a new one.")
         vectorstore = FAISS.from_documents(documents, embeddings)
     vectorstore.add_documents(documents)
-    vectorstore.save_local(index_name=index_file_name, folder_path=index_folder_path)
-
+    vectorstore.save_local(index_name=index_file_name, 
+                           folder_path=index_folder_path)
+    
+    return vectorstore

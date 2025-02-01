@@ -35,22 +35,23 @@ from botocore.config import Config
 
 s3_config = Config(signature_version='s3v4')
 
+
 class S3Manager:
     def __init__(self, bucket_name):
         self.bucket_name = bucket_name
         self.s3 = boto3.client("s3")
-            
+
     def download_files(self, local_path):
         try:
             logger.info("Starting download of PDF files from S3 bucket.")
             os.makedirs(local_path, exist_ok=True)
-            
+
             # List objects in the S3 bucket
             response = self.s3.list_objects_v2(Bucket=self.bucket_name)
             if 'Contents' not in response:
                 logger.info("No files found in the bucket.")
                 return
-            
+
             # Download each PDF file
             for obj in response['Contents']:
                 key = obj["Key"]
@@ -62,11 +63,9 @@ class S3Manager:
                 logger.info(f"File downloaded successfully: {file_path}")
 
         except NoCredentialsError:
-            logger.error("AWS credentials not found. Please check your environment configuration.")
+            logger.error(
+                "AWS credentials not found. Please check your environment configuration.")
         except BotoCoreError as boto_err:
             logger.error(f"Error while accessing S3: {boto_err}")
         except Exception as e:
             logger.error(f"An error occurred while downloading files: {e}")
-            
-        
-        
