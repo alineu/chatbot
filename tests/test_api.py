@@ -42,14 +42,14 @@
 #             assert response.json == {"error": "Missing required parameters (query, user_id)"}
 #         else:
 #             assert b"400 Bad Request" in response.data
-            
+
 #     # -------------------- Prompt Injection Defense --------------------
 
 #     @patch('api.detect_malicious_query')
 #     def test_pdf_chat_streaming_malicious_query(self, mock_detect_malicious_query):
 #         # Mock the malicious query detection
 #         mock_detect_malicious_query.return_value = True
- 
+
 #         # Test the /chat endpoint with a malicious query
 #         response = self.client.get("/chat?query=malicious&user_id=123")
 #         self.assertEqual(response.status_code, 400)
@@ -69,7 +69,7 @@
 #         """Ensure chatbot correctly handles out-of-scope queries."""
 #         with patch("api.get_user_session") as mock_get_session, \
 #             patch("api.save_user_session") as mock_save_session:
-            
+
 #             mock_get_session.return_value = Mock(user_id="123", conversation_history=[])
 #             mock_save_session.return_value = None
 
@@ -120,6 +120,7 @@ from unittest.mock import patch, Mock
 with patch('auth.keycloak.initialize.validate_auth_token', return_value=lambda f: f):
     from api import app
 
+
 class TestAPI(unittest.TestCase):
 
     def setUp(self):
@@ -131,17 +132,19 @@ class TestAPI(unittest.TestCase):
         """Ensure API rejects requests with missing 'query' parameter."""
         response = self.client.get("/chat?user_id=123")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(json.loads(response.data), {"error": "Missing required parameters (query, user_id)"})
+        self.assertEqual(json.loads(response.data), {
+                         "error": "Missing required parameters (query, user_id)"})
 
     def test_missing_user_id_param(self):
         """Ensure API rejects requests with missing 'user_id' parameter."""
         response = self.client.get("/chat?query=hello")
         self.assertEqual(response.status_code, 400)
         if response.is_json:
-            assert response.json == {"error": "Missing required parameters (query, user_id)"}
+            assert response.json == {
+                "error": "Missing required parameters (query, user_id)"}
         else:
             assert b"400 Bad Request" in response.data
-            
+
     # -------------------- Prompt Injection Defense --------------------
 
     @patch("services.chatbot_service.detect_malicious_query", return_value=True)
@@ -149,7 +152,8 @@ class TestAPI(unittest.TestCase):
         """Ensure API rejects prompt injection attempts."""
         response = self.client.get("/chat?query=malicious&user_id=123")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(json.loads(response.data), {"error": "Your query contains unsafe instructions and cannot be processed."})
+        self.assertEqual(json.loads(response.data), {
+                         "error": "Your query contains unsafe instructions and cannot be processed."})
 
     # -------------------- Handling of Out-of-Scope Queries --------------------
 
@@ -158,9 +162,11 @@ class TestAPI(unittest.TestCase):
     @patch("services.chatbot_service.save_user_session")
     def test_out_of_scope_query(self, mock_save_session, mock_get_session, mock_qa_service):
         """Ensure chatbot correctly handles out-of-scope queries."""
-        mock_get_session.return_value = Mock(user_id="123", conversation_history=[])
+        mock_get_session.return_value = Mock(
+            user_id="123", conversation_history=[])
 
-        response = self.client.get("/chat?query=Tell me about astrophysics&user_id=123")
+        response = self.client.get(
+            "/chat?query=Tell me about astrophysics&user_id=123")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"I'm sorry, I can't answer that.", response.data)
 
@@ -184,9 +190,11 @@ class TestAPI(unittest.TestCase):
     @patch("services.qa_service.QAService.get_titan_streaming_response", side_effect=Exception("Simulated Failure"))
     def test_internal_server_error(self, mock_qa_service):
         """Ensure API handles internal errors gracefully."""
-        response = self.client.get("/chat?query=What is Form I-131?&user_id=123")
+        response = self.client.get(
+            "/chat?query=What is Form I-131?&user_id=123")
         self.assertEqual(response.status_code, 500)
         self.assertIn(b"Internal Server Error", response.data)
+
 
 if __name__ == "__main__":
     unittest.main()

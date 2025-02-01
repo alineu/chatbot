@@ -7,3 +7,4 @@ chat_logs.log
 .pytest_cache/
 .DS_Store
 .coverage
+*.xml

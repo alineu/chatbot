@@ -1,39 +1,3 @@
-"""
-FAISS Manager Module
-
-This module provides helper functions to manage FAISS (Facebook AI Similarity 
-Search) indexes used for fast and efficient similarity searches in large 
-document collections.
-
-Key Features:
-- Clearing the FAISS index folder before indexing.
-- Loading existing FAISS indexes from storage.
-- Creating or updating FAISS indexes with new document embeddings.
-
-Functions:
-  - clear_faiss_index_folder: Deletes and recreates the FAISS index directory.
-  - load_faiss_index: Loads an existing FAISS index from disk.
-  - create_or_update_faiss_index: Creates a new or updates an existing FAISS 
-    index with new data.
-
-Example Usage:
-  clear_faiss_index_folder("./faiss_index")
-  index = load_faiss_index("./faiss_index", "document_index", embeddings)
-  create_or_update_faiss_index(documents, 
-                               embeddings, 
-                               "./faiss_index", 
-                               "document_index")
-
-Dependencies:
-  - FAISS: Used for storing and querying vector embeddings efficiently.
-  - os & shutil: For file and directory management.
-  - logging: Provides logging for tracking operations.
-
-Exception Handling:
-  - Handles cases where the FAISS index file is missing and logs appropriate 
-    messages.
-"""
-
 import shutil
 import os
 from langchain_community.vectorstores import FAISS
