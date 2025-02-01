@@ -1,7 +1,7 @@
 import pytest
 import json
 from unittest.mock import MagicMock, patch
-from utils.qa_service import QAService  # Assuming this is the module name
+from services.qa_service import QAService  # Assuming this is the module name
 from utils.faiss_manager import create_or_update_faiss_index
 from langchain.schema import Document
 
@@ -29,8 +29,8 @@ def mock_documents():
 
 @pytest.fixture
 def qa_service(mock_bedrock_client, mock_faiss_index, mock_documents):
-    with patch("utils.qa_service.boto3.client", return_value=mock_bedrock_client), \
-            patch("utils.qa_service.create_or_update_faiss_index", return_value=mock_faiss_index):
+    with patch("services.qa_service.boto3.client", return_value=mock_bedrock_client), \
+            patch("services.qa_service.create_or_update_faiss_index", return_value=mock_faiss_index):
         return QAService(
             region_name="us-east-1",
             index_folder_path="test_path",
@@ -59,7 +59,7 @@ def test_get_titan_streaming_response(qa_service):
 
 
 def test_initialize_bedrock_client(mock_documents):
-    with patch("utils.qa_service.boto3.client") as mock_boto_client, \
+    with patch("services.qa_service.boto3.client") as mock_boto_client, \
             patch("utils.faiss_manager.load_faiss_index", side_effect=FileNotFoundError), \
             patch("utils.faiss_manager.FAISS.from_documents", return_value=MagicMock()):
         service = QAService("us-east-1", "test_path", "test_index", mock_documents,
@@ -68,7 +68,7 @@ def test_initialize_bedrock_client(mock_documents):
 
 
 def test_initialize_bedrock_embeddings(mock_documents):
-    with patch("utils.qa_service.BedrockEmbeddings") as mock_bedrock_embeddings, \
+    with patch("services.qa_service.BedrockEmbeddings") as mock_bedrock_embeddings, \
             patch("utils.faiss_manager.load_faiss_index", side_effect=FileNotFoundError), \
             patch("utils.faiss_manager.FAISS.from_documents", return_value=MagicMock()):
         service = QAService("us-east-1", "test_path", "test_index", mock_documents,

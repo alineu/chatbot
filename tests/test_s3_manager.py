@@ -4,14 +4,14 @@ import os
 from botocore.exceptions import NoCredentialsError, BotoCoreError
 
 # Assuming the S3Manager class is in a module named s3_manager
-from utils.s3_manager import S3Manager
+from services.s3_manager import S3Manager
 
 
 class TestS3Manager(unittest.TestCase):
 
-    @patch('utils.s3_manager.boto3.client')
-    @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.logger')
+    @patch('services.s3_manager.boto3.client')
+    @patch('services.s3_manager.os.makedirs')
+    @patch('services.s3_manager.logger')
     def test_download_files_success(self, mock_logger, mock_makedirs, mock_boto3_client):
         # Mock the S3 client and its methods
         mock_s3_client = MagicMock()
@@ -49,9 +49,9 @@ class TestS3Manager(unittest.TestCase):
         mock_logger.info.assert_any_call(
             "File downloaded successfully: /tmp/downloads/file2.pdf")
 
-    @patch('utils.s3_manager.boto3.client')
-    @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.logger')
+    @patch('services.s3_manager.boto3.client')
+    @patch('services.s3_manager.os.makedirs')
+    @patch('services.s3_manager.logger')
     def test_download_files_no_files_found(self, mock_logger, mock_makedirs, mock_boto3_client):
         # Mock the S3 client and its methods
         mock_s3_client = MagicMock()
@@ -76,9 +76,9 @@ class TestS3Manager(unittest.TestCase):
         mock_logger.info.assert_any_call("No files found in the bucket.")
         mock_s3_client.download_file.assert_not_called()
 
-    @patch('utils.s3_manager.boto3.client')
-    @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.logger')
+    @patch('services.s3_manager.boto3.client')
+    @patch('services.s3_manager.os.makedirs')
+    @patch('services.s3_manager.logger')
     def test_download_files_no_credentials_error(self, mock_logger, mock_makedirs, mock_boto3_client):
         # Mock the S3 client to raise NoCredentialsError
         mock_s3_client = MagicMock()
@@ -100,9 +100,9 @@ class TestS3Manager(unittest.TestCase):
             "AWS credentials not found. Please check your environment configuration.")
         mock_s3_client.download_file.assert_not_called()
 
-    @patch('utils.s3_manager.boto3.client')
-    @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.logger')
+    @patch('services.s3_manager.boto3.client')
+    @patch('services.s3_manager.os.makedirs')
+    @patch('services.s3_manager.logger')
     def test_download_files_boto_core_error(self, mock_logger, mock_makedirs, mock_boto3_client):
         # Mock the S3 client to raise BotoCoreError
         mock_s3_client = MagicMock()
@@ -124,9 +124,9 @@ class TestS3Manager(unittest.TestCase):
             "Error while accessing S3: An unspecified error occurred")
         mock_s3_client.download_file.assert_not_called()
 
-    @patch('utils.s3_manager.boto3.client')
-    @patch('utils.s3_manager.os.makedirs')
-    @patch('utils.s3_manager.logger')
+    @patch('services.s3_manager.boto3.client')
+    @patch('services.s3_manager.os.makedirs')
+    @patch('services.s3_manager.logger')
     def test_download_files_general_exception(self, mock_logger, mock_makedirs, mock_boto3_client):
         # Mock the S3 client to raise a general exception
         mock_s3_client = MagicMock()

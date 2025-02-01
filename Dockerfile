@@ -24,6 +24,7 @@ COPY api.py /app/
 COPY utils /app/utils/
 COPY config /app/config/
 COPY auth /app/auth/
+COPY services /app/services/
 
 # Expose the Flask port
 EXPOSE 8000 6379

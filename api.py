@@ -1,160 +1,37 @@
-"""
-PDF Chatbot Application
-
-This Flask-based application serves as a chatbot interface for querying 
-information from a knowledge base of PDF documents stored in Amazon S3. 
-
-The app handles:
-- Downloading PDF files from S3
-- Processing PDF files (splitting, cleaning, and indexing using FAISS)
-- Exposing an API endpoint to stream responses from a Titan-based LLM model.
-
-Modules Used:
-    - Flask: Web framework to expose the API
-    - LangChain: Document processing and text splitting
-    - FAISS: Vector storage for similarity search
-    - Boto3: AWS S3 integration
-    - Logging: For application logging
-
-Version: 1.0.0
-"""
-
-from auth.keycloak.initialize import validate_auth_token
-from config.constants import RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID
-from config.logging_config import logger
-from langchain_aws.embeddings import BedrockEmbeddings
-from flask import Flask, request, jsonify, Response
+from flask import Flask, request
 from flask_cors import CORS
-from langchain_community.document_loaders import PyPDFLoader
-from utils.faiss_manager import clear_faiss_index_folder
-from utils.text_sanitizers import detect_malicious_query
-from utils.pdf_processor import PDFProcessor
-from utils.qa_service import QAService
-from utils.redis_helpers import get_user_session, save_user_session
-from utils.s3_manager import S3Manager
-import os
-import time
 from flask_limiter import Limiter
+from auth.keycloak.initialize import validate_auth_token
+from services.initialization import qa_service
+from services.chatbot_service import process_chat_request
+from config.logging_config import logger
+import os
 
-# ------------------------------- Configuration -------------------------------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Load environment variables with default values
-INDEX_FOLDER_PATH = os.path.join(BASE_DIR, os.getenv("INDEX_FOLDER_PATH", "model"))
-AWS_REGION = os.getenv("AWS_REGION", "us-east-1") 
-INDEX_FILE_NAME = os.getenv("INDEX_FILE_NAME", "pdf_qa.index")
-PDF_LOCAL_FOLDER = os.path.join(BASE_DIR, os.getenv("PDF_LOCAL_FOLDER_PATH", "data"))
-PDF_S3_BUCKET = os.getenv("PDF_S3_BUCKET")
-
-# Validate required environment variables
-if not PDF_S3_BUCKET:
-    logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
-    raise ValueError("Missing required environment variables.") 
-
-# ---------------------------- Initialization ---------------------------------
-
-try:
-    # Initialize AWS Bedrock embeddings
-    logger.info("Initializing Bedrock embeddings model...")
-    bedrock_embeddings = BedrockEmbeddings(region_name=AWS_REGION, model_id=EMBEDDING_MODEL_ID)
-    
-    # Initialize S3 manager and PDF processor
-    s3_manager = S3Manager(PDF_S3_BUCKET)
-    pdf_processor = PDFProcessor(bedrock_embeddings)
-
-    # Clean up the FAISS index folder
-    logger.info("Clearing FAISS index folder...")
-    clear_faiss_index_folder(INDEX_FOLDER_PATH)
-
-    # Download and process PDF files
-    logger.info("Downloading and processing PDF files...")
-    s3_manager.download_files(PDF_LOCAL_FOLDER)
-    
-    # Process and index the documents
-    pdf_files = [os.path.join(PDF_LOCAL_FOLDER, f) for f in os.listdir(PDF_LOCAL_FOLDER) if f.endswith('.pdf')]
-    processed_docs = []
-
-    for pdf_file in pdf_files:
-        saved_file_path = os.path.join(PDF_LOCAL_FOLDER, pdf_file)
-        loader = PyPDFLoader(saved_file_path)
-        pages = loader.load_and_split()
-        logger.info(f"Total Pages in {pdf_file}: {len(pages)}")
-        pages = pdf_processor.split_text(pages)
-        processed_docs.extend(pages)
-        os.remove(pdf_file)  # Remove processed file
-
-    if not processed_docs:
-        raise RuntimeError("No valid documents were processed for FAISS indexing.")
-
-    # Initialize QA Service with the indexed documents
-    qa_service = QAService(AWS_REGION, INDEX_FOLDER_PATH, INDEX_FILE_NAME, processed_docs, RAG_PROMPT, EMBEDDING_MODEL_ID, LLM_MODEL_ID)
-
-except Exception as e:
-    logger.error(f"Application initialization failed: {e}")
-    raise RuntimeError("Application failed to start due to initialization errors.") 
-
-# ------------------------------- Flask App ---------------------------------
 # ------------------------------- Flask App ---------------------------------
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for all routes
-limiter = Limiter(
-    key_func=lambda: request.args["user_id"],  # Using user_id for tracking requests
-    app=app,
-    default_limits=["1/second"]  # Global limit applied by default
-    )
+CORS(app)
 
+# ------------------------------- Rate limiter ---------------------------------
+IS_TEST_ENV = os.getenv("TEST_ENV", "false").lower() == "true"
+
+if not IS_TEST_ENV:
+    limiter = Limiter(
+        key_func=lambda: request.args.get("user_id"),
+        app=app,
+        default_limits=["4/second"]
+    )
+else:
+    limiter = None  # Completely disable rate limiting in tests
 # ----------------------------- API Endpoints ---------------------------------
 
 @app.route("/chat", methods=["GET"])
 @validate_auth_token(required_roles=['APPLICANT'])
 @limiter.limit("4/second")
-async def pdf_chat_streaming():
-    """
-    Chat endpoint to handle incoming queries and stream LLM responses.
+def pdf_chat_streaming():
+    """Chatbot endpoint for streaming AI-generated responses."""
+    return process_chat_request(qa_service)
 
-    Args:
-        query (str): The user's query to be processed by the chatbot.
-
-    Returns:
-        StreamingResponse: A stream of text data from the LLM.
-    """
-    try:
-        query = request.args.get("query", None)
-        user_id = request.args.get("user_id", None)
-        if not query or not user_id:
-            return jsonify({"error": "Missing required parameters (query, user_id)"}), 400
-
-        # Block dangerous queries before sending them to the chatbot
-        if detect_malicious_query(query):
-            return jsonify({"error": "Your query contains unsafe instructions and cannot be processed."}), 400
-
-        # Generate response using the conversation history
-        
-        # Retrieve the user session
-        user_session = get_user_session(user_id)
-
-        answer_stream = qa_service.get_titan_streaming_response(query, user_session.conversation_history)
-        response_buffer = []
-            
-        def stream():
-            
-            for chunk in answer_stream:
-                response_buffer.append(chunk)
-                
-                for small_chunk in [chunk[i:i+10] for i in range(0, len(chunk), 10)]:
-                    yield small_chunk
-                    time.sleep(0.02)  # Add a delay of 0.1 seconds between small chunks
-                    
-            # Update conversation history *after* streaming completes
-            full_response = "".join(response_buffer)            
-            user_session.conversation_history.append({"role": "user", "content": query})
-            user_session.conversation_history.append({"role": "assistant", "content": full_response})
-            save_user_session(user_session)  # Save the session to Redis
-        return Response(stream())
-    except Exception as e:
-        logger.error(f"Error in processing query: {e}")
-        return jsonify({"error": "Internal server error occurred."}), 500
 # ----------------------------- Application Entry -----------------------------
 if __name__ == "__main__":
     logger.info("Starting the PDF chatbot API server...")
