@@ -19,6 +19,7 @@ if not PDF_S3_BUCKET:
     logger.error("Missing required environment variables. Ensure that PDF_S3_BUCKET is set.")
     raise ValueError("Missing required environment variables.")
 
+
 def initialize_services():
     """Initializes embeddings, S3 manager, PDF processor, and QA service."""
     try:
@@ -57,4 +58,7 @@ def initialize_services():
         logger.error(f"Service initialization failed: {e}")
         raise RuntimeError("Application failed to start due to initialization errors.")
 
-qa_service = initialize_services()
+if not os.getenv("TESTING"):
+    qa_service = initialize_services()
+else:
+    qa_service = None

@@ -63,11 +63,7 @@ class QAService:
         question = sanitize_input(question)
         try:
 
-            # Use the following for a concise response
-            top_chunks = self.vectorstore.similarity_search(query=question, k=4)
-            # TODO: Remove below log for production
-            logger.info(
-                f"Retrieved Chunks: {[c.page_content for c in top_chunks]}")
+            top_chunks = self.vectorstore.similarity_search(query=question, k=2)
             context = " ".join([chunk.page_content for chunk in top_chunks])
 
             MAX_MESSAGES = 5  # Keep last 5 messages only to avoid long history
@@ -89,8 +85,9 @@ class QAService:
             request_payload = json.dumps({
                 "inputText": prompt,
                 "textGenerationConfig": {
-                    "maxTokenCount": 512,
-                    "temperature": 0.3,
+                    "maxTokenCount": 300,
+                    "temperature": 0.5,  
+                    "topP": 0.9,         
                 }
             })
             streaming_response = self.bedrock_client.invoke_model_with_response_stream(

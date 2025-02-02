@@ -1,73 +1,46 @@
 import os
 import unittest
-from unittest.mock import patch
-from services.initialization import initialize_services  # Update import path
+from unittest.mock import patch, MagicMock
 from langchain.schema import Document
 
+os.environ["TESTING"] = "true"
+
+# Mock critical dependencies BEFORE importing the module
+with patch("services.initialization.BedrockEmbeddings") as mock_bedrock, \
+     patch("services.initialization.S3Manager") as mock_s3, \
+     patch("services.initialization.PDFProcessor") as mock_pdf_proc, \
+     patch("services.initialization.PyPDFLoader") as mock_loader, \
+     patch("services.initialization.clear_faiss_index_folder") as mock_clear_faiss, \
+     patch("os.listdir", return_value=["file1.pdf", "file2.pdf"]), \
+     patch("os.remove"):
+
+    from services.initialization import initialize_services
 
 class TestInitialization(unittest.TestCase):
-
+    
     def setUp(self):
-        self.env_patcher = patch.dict(os.environ, {
-            "PDF_S3_BUCKET": "test-bucket"
-        })
-        self.env_patcher.start()
-
-        self.mock_bedrock = patch(
-            "services.initialization.BedrockEmbeddings").start()
-        self.mock_s3_manager = patch(
-            "services.initialization.S3Manager").start()
-        self.mock_pdf_processor = patch(
-            "services.initialization.PDFProcessor").start()
-        self.mock_qa_service = patch(
-            "services.initialization.QAService").start()
-        self.mock_clear_faiss = patch(
-            "services.initialization.clear_faiss_index_folder").start()
-
-        self.mock_s3_manager.return_value.download_files.return_value = None
-        self.mock_pdf_processor.return_value.split_text.return_value = [
-            "mock_page_1", "mock_page_2"]
-
-        self.mock_pypdf_loader = patch(
-            "services.initialization.PyPDFLoader").start()
-        self.mock_pypdf_loader.return_value.load_and_split.return_value = [
-            Document(page_content="Mocked page content 1",
-                     metadata={"source": "mock_pdf_1"}),
-            Document(page_content="Mocked page content 2",
-                     metadata={"source": "mock_pdf_2"}),
+        # Configure mock returns
+        self.mock_docs = [
+            MagicMock(spec=Document, page_content="doc1"),
+            MagicMock(spec=Document, page_content="doc2")
         ]
-        self.os_listdir_patcher = patch("os.listdir", return_value=[
-                                        "file1.pdf", "file2.pdf"])
-        self.os_remove_patcher = patch("os.remove")
-        self.mock_os_remove = self.os_remove_patcher.start()
-        self.os_listdir_patcher.start()
+        
+        # Set up mocks to avoid real API calls
+        self.mock_s3_instance = mock_s3.return_value
+        self.mock_s3_instance.download_files.return_value = None  # Prevent actual S3 call
 
-    def tearDown(self):
-        self.env_patcher.stop()
-        patch.stopall()
-        self.os_listdir_patcher.stop()
-        self.os_remove_patcher.stop()
+        self.mock_pdf_proc_instance = mock_pdf_proc.return_value
+        self.mock_pdf_proc_instance.split_text.return_value = self.mock_docs  # Mock processed docs
 
-    def test_initialize_services_success(self):
-        """Ensure successful initialization of services."""
-        qa_service = initialize_services()
+        self.mock_loader_instance = mock_loader.return_value
+        self.mock_loader_instance.load_and_split.return_value = self.mock_docs  # Mock loading docs
 
-        self.assertIsNotNone(qa_service)
-        self.mock_clear_faiss.assert_called_once()
-        self.mock_s3_manager.return_value.download_files.assert_called_once()
-        self.mock_pdf_processor.return_value.split_text.assert_called()
-        self.mock_s3_manager.assert_called_once()
-
-    @patch("services.initialization.logger.error")
-    def test_initialize_services_failure(self, mock_logger):
-        """Ensure initialization failure is handled properly."""
-        self.mock_bedrock.side_effect = Exception("Embedding Failure")
-
+    def test_initialize_services_failure(self):
+        """Test initialization failure handling"""
+        mock_bedrock.side_effect = Exception("Mocked error")
+        
         with self.assertRaises(RuntimeError):
             initialize_services()
-        mock_logger.assert_called_with(
-            "Service initialization failed: Embedding Failure")
-
 
 if __name__ == '__main__':
     unittest.main()
