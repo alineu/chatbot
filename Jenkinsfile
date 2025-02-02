@@ -137,11 +137,7 @@ triggers {
                                     export KEYCLOAK_REALM=realm 
                                     export KEYCLOAK_CLIENT_ID=id
                                     export KEYCLOAK_VERIFY=verify
-                                    export RDS_PORT=1234 
-                                    export RDS_HOSTNAME=localhost 
-                                    export RDS_USERNAME=username 
-                                    export RDS_PASSWORD=password 
-                                    export RDS_DBNAME=db
+                                    export PDF_S3_BUCKET=bucket
                                     pip install -r requirements.txt
                                     pip install --upgrade pytest-flask
                                     pip install --upgrade pytest-cov
