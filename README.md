@@ -1,88 +1,117 @@
-# **PDF Chatbot - AI-Powered Question Answering System**
+# Rapid Chatbot API
 
-This repository contains a **FastAPI-based chatbot** that allows users to ask questions based on PDF documents stored in an **AWS S3** bucket. The system processes PDF files, extracts content, generates embeddings using AWS Bedrock, and stores them in a FAISS vector store for efficient similarity search.
+This is a Flask-based chatbot API that integrates with AWS services to provide real-time responses based on a knowledge base of PDF documents stored in Amazon S3. The application includes:
 
----
-
-## **Features**
-
-- 🚀 Flask for REST API
-- 📄 PDF file processing with automatic ingestion from AWS S3
-- 🔍 FAISS-based similarity search for efficient document retrieval
-- 🤖 AWS Bedrock LLM for AI-powered responses
-- 🐳 Docker support for easy deployment
+- Retrieval-Augmented Generation (RAG) to enhance response quality.
+- FAISS for vector-based similarity search.
+- Redis for session management.
+- Keycloak for authentication and authorization.
+- Flask-Limiter for rate limiting.
+- Docker for containerization.
 
 ---
 
-## **Getting Started**
+## **API Endpoints**
 
-Follow the steps below to set up and run the backend server locally or using Docker.
+### **Private Routes**
+These endpoints require an authentication token and role validation.
 
-### **1. Prerequisites**
+#### `GET /chat`
+Handles incoming user queries and streams responses from the chatbot.
 
-Ensure you have the following installed:
+**Request Parameters:**
+| Parameter | Type   | Required | Description |
+|-----------|--------|----------|-------------|
+| `query`   | string | Yes      | User query input. |
+| `user_id` | string | Yes      | Unique identifier for session tracking. |
 
-- [Python 3.8+](https://www.python.org/downloads/)
-- [Docker](https://www.docker.com/get-started)
-- [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) (configured with valid credentials)
-- AWS Role with full access to S3 and Bedrock. Furthermore, AWS account need to have been granted access to `amazon.titan-text-express-v1` (model) and `amazon.titan-embed-text-v1` (embeddings) (Reach out to @ali-inadev for temp credentials for testing).
-- redis (`brew install redis`)
-
----
-
-## **2. Backend Setup**
-
-### **Step 1: Clone the Repository**
-
-```bash
-git clone https://github.com/Inadev-Corporation/rapid-chatbot-custom.git
-cd rapid-chatbot-custom
+**Example:**
+```sh
+curl --location 'http://127.0.0.1:8000/chat?query=What is Form I-131?&user_id=123' \
+--header 'Authorization: Bearer VALID_TOKEN'
 ```
 
-### **Step 2: Create a Virtual Environment and Install Dependencies**
+**Unauthorized Request:**
+```sh
+curl --location 'http://127.0.0.1:8000/chat?query=What is Form I-131?&user_id=123' \
+--header 'Authorization: Bearer INVALID_TOKEN'
+```
+_Response: 401 Unauthorized_
 
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+
+## **Folder Structure**
+
+| Folder/File | Description |
+|-------------|-------------|
+| `auth` | Contains Keycloak integration and authentication decorators. |
+| `config` | Configuration files for logging, environment variables, and constants. |
+| `services` | Core service implementations, including chatbot logic and FAISS indexing. |
+| `utils` | Utility functions including PDF processing, Redis helpers, and API integrations. |
+| `tests` | Unit and integration tests. |
+| `Dockerfile` | Containerization setup. |
+| `requirements.txt` | List of dependencies. |
+| `README.md` | Documentation for the project. |
+| `Jenkinsfile` | CI/CD pipeline configuration. |
+| `k8s-deployment.yaml` | Kubernetes deployment configuration. |
+
+---
+
+## **Installation**
+
+### **Clone the Repository**
+```sh
+git clone git@github.com:Inadev-Corporation/rapid-chatbot-custom.git && cd rapid-chatbot-custom
+```
+
+### **Install Dependencies**
+```sh
 pip install -r requirements.txt
 ```
 
-### **Step 3: Set Environment Variables**
+---
 
-Create a `.env` file in the project root and set the required environment variables:
+## **Local Development Setup**
+
+### **Step 1: Keycloak Authentication Setup**
+
+#### **Option 1: Local Keycloak Setup**
+```sh
+docker run -p 8080:8080 -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:24.0.5 start-dev
+```
+
+Create a realm, client, and users to manage authentication.
+
+#### **Option 2: Using a Deployed Keycloak Instance**
+Use the Keycloak details of the deployed environment.
+
+### **Step 2: Configure Environment Variables**
+Create a `.env` file and update with:
 
 ```ini
-PDF_S3_BUCKET="rapid-chatbot-custom-testing"
-INDEX_FOLDER_PATH="model"
-INDEX_FILE_NAME="pdf_qa.index"
-PDF_LOCAL_FOLDER_PATH="data"
+KEYCLOAK_SERVER_URL=http://localhost:8080/
+KEYCLOAK_REALM=rapid
+KEYCLOAK_CLIENT_ID=chatbot-client
+KEYCLOAK_VERIFY=True
+REDIS_HOST=localhost
+REDIS_PORT=6379
+AWS_REGION=us-east-1
+PDF_S3_BUCKET=<s3 bucket url for knowledge base documents>
 ```
 
----
+### **Step 3: Run the Application**
 
-### **Step 4: Start the Server Locally**
-
-Run the FastAPI server:
-
-```bash
+#### **Option 1: Using Python**
+```sh
 python api.py
 ```
-Flask will start on http://0.0.0.0:8000
----
-
-## **3. Running the Application with Docker**
-
-### **Step 1: Build the Docker Image**
-
-```bash
-docker build -t pdf-chatbot-app .
+and in another terminal
+```sh
+redis-server
 ```
 
-### **Step 2: Run the Docker Container**
-
-Run the container with AWS credentials passed as environment variables:
-
-```bash
+#### **Option 2: Using Docker**
+```sh
+docker build -t flask-chatbot-api -f Dockerfile .
 docker run -p 8000:8000 -p 6379:6379  \
   -e AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id) \
   -e AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key) \
@@ -93,34 +122,23 @@ docker run -p 8000:8000 -p 6379:6379  \
   rapid-chatbot-app
 ```
 
-The API will now be accessible at [http://localhost:8000](http://localhost:8000).
-
 ---
 
-## **4. Testing**
+## **Guidelines for Developers**
 
-We use `pytest` for testing the key components of the chatbot.
+### **Branching Strategy**
+Always branch out from `main` before starting a new feature.
 
-```bash
-pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml --cov-config=.coveragerc.ini
+### **Version Update**
+Ensure that `env.build_version` is updated in `parameters.groovy` for tracking deployments.
+
+### **Code Coverage & Testing**
+Run tests and generate coverage reports:
+```sh
+pytest --cov-report=term-missing --cov=. --cov-report=xml --junitxml=result.xml
 ```
 
----
-
-## **5. API Endpoints**
-
-### **1. Chat with the PDF Bot**
-```
-GET /chat?query=your-question
-```
-**Request Example:**
-```bash
-curl -X --no-buffer GET "http://localhost:8000/chat?query=What%20is%20I131%20document?&user_id=1"
-```
-
-**Response Example:**
-```json
-{
-  "response": "The document discusses..."
-}
+For SonarQube integration:
+```sh
+sonar-scanner -Dsonar.projectKey=flask-chatbot -Dsonar.python.coverage.reportPaths=coverage.xml
 ```
