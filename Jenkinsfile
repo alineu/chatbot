@@ -145,7 +145,7 @@ triggers {
                                     pip install -r requirements.txt
                                     pip install --upgrade pytest-flask
                                     pip install --upgrade pytest-cov
-                                    export PYTHONPATH=$(pwd)
+                                    export PYTHONPATH=\$(pwd)
                                     pytest --cov=. --cov-report xml --junitxml=result.xml
                                     coverage report
                                     coverage xml
