@@ -133,7 +133,6 @@ triggers {
                         if (env.framework == 'python' && env.unitTest == "true") {
                             container('python') {
                                 sh """
-                                    echo "${WORKSPACE}"
                                     export KEYCLOAK_SERVER_URL=localhost
                                     export KEYCLOAK_REALM=realm 
                                     export KEYCLOAK_CLIENT_ID=id
