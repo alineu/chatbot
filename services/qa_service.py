@@ -86,8 +86,8 @@ class QAService:
                 "inputText": prompt,
                 "textGenerationConfig": {
                     "maxTokenCount": 300,
-                    "temperature": 0.5,  
-                    "topP": 0.9,         
+                    "temperature": 0.35,  
+                    "topP": 0.95,
                 }
             })
             streaming_response = self.bedrock_client.invoke_model_with_response_stream(
