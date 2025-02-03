@@ -1,19 +1,12 @@
-FROM python:3.10.14-slim-bookworm
+FROM python:3.10-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    DEBIAN_FRONTEND=noninteractive
+    PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
-RUN apt-get update && \
-    apt-get upgrade -y && \
-    apt-get install -y --no-install-recommends \
-    redis-server \
-    openssl \
-    libexpat1 \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+# Install Redis server
+RUN apt-get update && apt-get install -y redis-server && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 
