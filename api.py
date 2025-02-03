@@ -15,12 +15,14 @@ limiter = Limiter(
     default_limits=["4/second"]
 )
 
+
 @app.route("/chat", methods=["GET"])
 @validate_auth_token(required_roles=['APPLICANT'])
 @limiter.limit("4/second")
 def pdf_chat_streaming():
     """Chatbot endpoint for streaming AI-generated responses."""
     return process_chat_request(qa_service)
+
 
 if __name__ == "__main__":
     logger.info("Starting the PDF chatbot API server...")
