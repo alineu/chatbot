@@ -65,13 +65,11 @@ class QAService:
 
             top_chunks = self.vectorstore.similarity_search(query=question, k=2)
             context = " ".join([chunk.page_content for chunk in top_chunks])
-            logger.info(
-                f"Retrieved Chunks: {[c.page_content for c in top_chunks]}")
-            
-            MAX_MESSAGES = 2  # Keep last 5 messages only to avoid long history
+
+            # Use full persisted history (last 4 messages)
             conversation_context = "\n".join(
-                # Keep last 5 messages
-                [f"{msg['role']}: {sanitize_input(msg['content'])}" for msg in conversation_history[-MAX_MESSAGES:]]
+                [f"{msg['role']}: {sanitize_input(msg['content'])}" 
+                for msg in conversation_history]
             )
 
             # Update the RAG prompt to include conversation history
