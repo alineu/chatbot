@@ -1,9 +1,8 @@
-boto3==1.35.88
+boto3==1.35.89
 faiss-cpu==1.9.0.post1
 langchain-aws==0.2.11
-Flask==3.1.0
-Flask[async]
-Flask-Cors==5.0.0
+Flask==3.0.3
+Flask-Cors==4.0.1
 Flask-Limiter==3.10.1
 langchain-community==0.3.13
 langchain==0.3.13
@@ -14,5 +13,5 @@ pytest-cov==6.0.0
 python-dotenv==1.0.1
 python-keycloak==5.1.1
 rank_bm25==0.2.2
-redis==5.2.1
+redis==5.1.0 
 setuptools==70.0.0

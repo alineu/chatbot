@@ -1,46 +1,34 @@
-# Use an official Python runtime as a parent image
-FROM python:3.10-slim
+FROM python:3.10.14-slim-bookworm
 
-# Set environment variables to prevent Python from writing .pyc files
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PDF_S3_BUCKET="rapid-chatbot-custom-testing"
-ENV REDIS_HOST="localhost"
-ENV REDIS_PORT=6379
-# Set working directory inside the container
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DEBIAN_FRONTEND=noninteractive
+
 WORKDIR /app
 
-# Install Redis server
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
-    wget \
-    build-essential \
-    && wget http://download.redis.io/releases/redis-6.2.17.tar.gz \
-    && tar xzf redis-6.2.17.tar.gz \
-    && cd redis-6.2.17 \
-    && make \
-    && make install \
-    && cd .. \
-    && rm -rf redis-6.2.17.tar.gz redis-6.2.17 \
-    && apt-get remove -y wget build-essential \
-    && apt-get autoremove -y \
+    redis-server \
+    openssl \
+    libexpat1 \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy only necessary files (excluding ignored files via .dockerignore)
 COPY requirements.txt .
 
-# Install dependencies
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
-# Copy specific directories to /app inside the container
 COPY api.py /app/
 COPY utils /app/utils/
 COPY config /app/config/
 COPY auth /app/auth/
 COPY services /app/services/
 
-# Expose the Flask port
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8000 6379
 
-# Command to run the application
-CMD redis-server --daemonize yes && python api.py
+CMD ["sh", "-c", "redis-server --bind 0.0.0.0 & python api.py"]
