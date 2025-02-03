@@ -28,15 +28,11 @@ def clean_response(response: str) -> str:
     artifacts = [
         r'\bBot\b', r'\bassistance\b', r'### Answer',
         r'### Instructions', r'### Context', r'### Conversation',
-        r'### User', r'\bForm\s+I-?\d+', r'\bPermanent Resident\b'
+        r'### User'
     ]
 
     for pattern in artifacts:
         response = re.sub(pattern, '', response, flags=re.IGNORECASE)
-
-    response = re.sub(r'(?<!\w)#(?!\w)', '', response)
-
-    response = re.sub(r'\b(\w+)(?:\s+\1\b)+', r'\1', response)
 
     response = re.sub(r'\s+', ' ', response).strip()
     return response
