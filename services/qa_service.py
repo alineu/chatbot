@@ -68,8 +68,8 @@ class QAService:
 
             # Use full persisted history (last 4 messages)
             conversation_context = "\n".join(
-                [f"{msg['role']}: {sanitize_input(msg['content'])}" 
-                for msg in conversation_history]
+                [f"{msg['role']}: {sanitize_input(msg['content'])}"
+                 for msg in conversation_history]
             )
 
             # Update the RAG prompt to include conversation history
@@ -86,7 +86,7 @@ class QAService:
                 "inputText": prompt,
                 "textGenerationConfig": {
                     "maxTokenCount": 300,
-                    "temperature": 0.35,  
+                    "temperature": 0.35,
                     "topP": 0.95,
                 }
             })
