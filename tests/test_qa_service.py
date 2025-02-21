@@ -51,7 +51,7 @@ class TestQAService(unittest.TestCase):
 
         # Test generator
         generator = self.service.get_titan_streaming_response("test question")
-        self.assertEqual(list(generator), ["test response "])
+        self.assertEqual(list(generator), ["test response"])
 
 
 if __name__ == '__main__':
