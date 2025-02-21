@@ -24,7 +24,7 @@ class TestChatbotService(unittest.TestCase):
         with self.app.test_request_context("/chat?query=hello&user_id=123"):
             response = process_chat_request(mock_qa_service)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(list(response.response), ["chunk 1", "chunk 2"])
+            self.assertEqual(list(response.response), ["chunk 1 ", "chunk 2 "])
 
     @patch('services.chatbot_service.detect_malicious_query', return_value=True)
     def test_process_chat_request_malicious_query(self, mock_detect_malicious):

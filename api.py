@@ -3,7 +3,7 @@ from flask_cors import CORS
 from flask_limiter import Limiter
 from auth.keycloak.initialize import validate_auth_token
 from services.initialization import qa_service
-from services.chatbot_service import process_chat_request
+from services.chatbot_service import stream_response_with_notice
 from config.logging_config import logger
 
 app = Flask(__name__)
@@ -17,11 +17,11 @@ limiter = Limiter(
 
 
 @app.route("/chat", methods=["GET"])
-@validate_auth_token(required_roles=['APPLICANT'])
+# @validate_auth_token(required_roles=['APPLICANT'])
 @limiter.limit("4/second")
 def pdf_chat_streaming():
     """Chatbot endpoint for streaming AI-generated responses."""
-    return process_chat_request(qa_service)
+    return stream_response_with_notice(qa_service)
 
 
 if __name__ == "__main__":
