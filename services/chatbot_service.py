@@ -18,8 +18,8 @@ def stream_response_with_notice(qa_service):
     
     user_session = get_user_session(user_id)
     
-    pause_keywords = ["wakanda", "parole"]
-    pause_notice = """Important Update: Due to a recent court ruling, we are currently unable to process applications related to parole or advance parole for married residents of Wakanda."""
+    pause_keywords = ["wakanda", "initial parole", "advance parole"]
+    pause_notice = """Important Update: Due to a recent court ruling, we are currently unable to process applications related to initial parole or advance parole for married residents of Wakanda."""
 
     prepend_notice = any(keyword.lower() in query.lower() for keyword in pause_keywords)
 
