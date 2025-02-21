@@ -1,4 +1,4 @@
-env.build_version="1.0.7"
+env.build_version="1.0.8"
 env.framework="python"
 env.deployment="true"
 env.namespace="cee-dev-asvc"
